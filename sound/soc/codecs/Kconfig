@@ -54,6 +54,7 @@ config SND_SOC_ALL_CODECS
 	imply SND_SOC_ALC5623
 	imply SND_SOC_ALC5632
 	imply SND_SOC_AW8738
+	imply SND_SOC_AW87391
 	imply SND_SOC_AW88166
 	imply SND_SOC_BT_SCO
 	imply SND_SOC_BD28623
@@ -614,6 +615,13 @@ config SND_SOC_AW8738
 	  The driver supports simple audio amplifiers similar to
 	  SND_SOC_SIMPLE_AMPLIFIER, but additionally allows setting the
 	  operation mode using the Awinic-specific one-wire pulse control.
+
+config SND_SOC_AW87391
+	tristate "Awinic AW87391 speaker amplifier"
+	depends on I2C
+	select REGMAP_I2C
+	help
+	  Enable support for the Awinic AW87391 I2C speaker amplifier.
 
 config SND_SOC_AW88395_LIB
 	select CRC8
