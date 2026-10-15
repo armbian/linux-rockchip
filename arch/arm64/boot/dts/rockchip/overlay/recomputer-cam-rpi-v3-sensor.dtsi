@@ -33,8 +33,9 @@
 				power-supply = <&CAMX_PWR>;
 #endif
 				rockchip,camera-module-index = <CAMX_IDX>;
-				rockchip,vcm-start-current = <10>;
+				rockchip,vcm-start-current = <37>;
 				rockchip,vcm-rated-current = <85>;
+				rockchip,vcm-max-current = <85>;
 				rockchip,vcm-step-mode = <5>;
 				rockchip,camera-module-facing = "back";
 			};

@@ -26,7 +26,7 @@
 #define CAMX_PWR_RAIL
 
 /* rk3588 vendor values */
-#define CAMX_VCM_COMPAT "dongwoon,dw9817-vcm"
+#define CAMX_VCM_COMPAT "dongwoon,dw9800w"
 #define CAMX_FACING "front"
 
 #include "recomputer-rk3588-cam0-pipeline.dtsi"
