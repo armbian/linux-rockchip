@@ -435,7 +435,7 @@
 
 &usbdp_phy {
 	orientation-switch;
-	svid = <0xff01>;
+	mode-switch;
 	status = "okay";
 
 	port {
