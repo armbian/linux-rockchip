@@ -146,11 +146,11 @@
 		rockchip,mclk-fs = <256>;
 		rockchip,cpu = <&sai1>;
 		rockchip,codec = <&es8311>;
-		/* Headphone from the differential out; both mics share AMIC */
+		/* Headphone from the codec differential out; both mics share MIC1 */
 		rockchip,audio-routing =
-			"Headphone", "DIFFERENTIAL OUT",
-			"AMIC", "Main Mic",
-			"AMIC", "Headset Mic";
+			"Headphone", "OUT",
+			"MIC1", "Main Mic",
+			"MIC1", "Headset Mic";
 		pinctrl-names = "default";
 		status = "disabled";
 	};
