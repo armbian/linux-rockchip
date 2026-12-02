@@ -122,7 +122,8 @@
  * (shared FSPI0/eMMC pads, selected by R591-R596 stuffing):
  *   - eMMC variant (default): see rk3576-recomputer-som-emmc.dtsi
  *   - SPI NOR variant:        see rk3576-recomputer-som-flash.dtsi
- * The board dts includes exactly one of them.
+ * Each variant includes this file; the board dts includes exactly
+ * one variant (both together would silently merge).
  */
 
 /* WiFi (WL6201S) */
