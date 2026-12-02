@@ -1075,6 +1075,21 @@ properties:
           - const: rockchip,rk3568-evb1-v10
           - const: rockchip,rk3568
 
+      - description: Seeed Studio reComputer RK3576 DevKit
+        items:
+          - const: seeed,recomputer-rk3576-devkit
+          - const: rockchip,rk3576
+
+      - description: Seeed Studio reComputer RK3576 Module DevKit
+        items:
+          - const: seeed,recomputer-rk3576-module-devkit
+          - const: rockchip,rk3576
+
+      - description: Seeed Studio reComputer RK3588 DevKit
+        items:
+          - const: seeed,recomputer-rk3588-devkit
+          - const: rockchip,rk3588
+
       - description: Sinovoip RK3568 Banana Pi R2 Pro
         items:
           - const: sinovoip,rk3568-bpi-r2pro
