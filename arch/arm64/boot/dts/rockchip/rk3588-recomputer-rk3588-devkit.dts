@@ -19,7 +19,7 @@
 #include "rk3588.dtsi"
 #include "rk3588-rk806-single.dtsi"
 #include "rk3588-linux.dtsi"
-#include "recomputer-rk3588-devkit-cam.dtsi"
+#include "rk3588-recomputer-devkit-cam.dtsi"
 
 / {
 	model = "Seeed Studio Recomputer rk3588 Devkit";
