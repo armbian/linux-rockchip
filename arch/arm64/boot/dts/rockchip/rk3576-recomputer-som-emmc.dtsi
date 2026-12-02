@@ -9,6 +9,8 @@
  * Copyright (c) 2026 Seeed Studio
  */
 
+#include "rk3576-recomputer-som.dtsi"
+
 /* eMMC on module (32/64/128GB, 8-bit HS400) */
 &sdhci {
 	bus-width = <8>;
