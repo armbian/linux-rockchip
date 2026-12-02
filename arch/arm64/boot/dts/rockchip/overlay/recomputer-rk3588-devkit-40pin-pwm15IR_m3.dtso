@@ -12,6 +12,15 @@
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pinctrl/rockchip.h>
 
+/ {
+    metadata {
+        title = "Enable reComputer RK3588 DevKit PWM15 IR on the 40-pin header";
+        compatible = "seeed,recomputer-rk3588-devkit";
+        category = "misc";
+        description = "Routes PWM15 (pwm15m3, IR LED) to the 40-pin header.";
+    };
+};
+
 &pwm15 {
     status = "okay";
     pinctrl-names = "active";

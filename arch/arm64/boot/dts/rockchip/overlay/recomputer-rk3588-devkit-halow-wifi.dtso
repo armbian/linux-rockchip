@@ -13,6 +13,14 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		title = "Enable reComputer RK3588 DevKit Morse Micro MM610x HaLow WiFi";
+		compatible = "seeed,recomputer-rk3588-devkit";
+		category = "misc";
+		exclusive = "spi1";
+		description = "MM610x HaLow WiFi module on SPI1 (40-pin header).";
+	};
+
 
 	fragment@0 {
 		target = <&spi1>;

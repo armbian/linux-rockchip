@@ -13,6 +13,13 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		title = "Enable reComputer RK3576 DevKit UART3 on the 40-pin header";
+		compatible = "seeed,recomputer-rk3576-devkit";
+		category = "misc";
+		description = "Enables UART3 (uart3m1_xfer) on the 40-pin header.";
+	};
+
 
 	fragment@0 {
 		target = <&uart3>;
