@@ -168,6 +168,11 @@
 	status = "okay";
 };
 
+/* Keep the GPU rail on: a late panfrost attach on a dropped rail panics. */
+&vdd_gpu_s0 {
+	regulator-always-on;
+};
+
 &iep {
 	status = "okay";
 };
