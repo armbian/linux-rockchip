@@ -13,6 +13,14 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		title = "Attach reComputer RK3588 DevKit Raspberry Pi 7-inch touchscreen";
+		compatible = "seeed,recomputer-rk3588-devkit";
+		category = "display";
+		exclusive = "dsi";
+		description = "Official 7-inch touchscreen: DSI panel plus GT911 touch on I2C0.";
+	};
+
 
 	fragment@0 {
 		target-path = "/";

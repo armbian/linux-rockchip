@@ -13,6 +13,13 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		title = "Enable reComputer RK3576 DevKit CAN1 on the 40-pin header";
+		compatible = "seeed,recomputer-rk3576-devkit";
+		category = "misc";
+		description = "Routes CAN1 (can1m3 pins) to the 40-pin header.";
+	};
+
 	fragment@0 {
 		target = <&can1>;
 

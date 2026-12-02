@@ -13,6 +13,13 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		title = "Enable reComputer RK3576 DevKit PWM2 channel 6 on the 40-pin header";
+		compatible = "seeed,recomputer-rk3576-devkit";
+		category = "misc";
+		description = "Routes PWM2 channel 6 (pwm2m0_ch6) to the 40-pin header.";
+	};
+
 
 	fragment@0 {
 		target = <&pwm2_8ch_6>;

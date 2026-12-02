@@ -13,6 +13,14 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
+	metadata {
+		title = "Enable reComputer RK3576 DevKit UART5 on the 40-pin header";
+		compatible = "seeed,recomputer-rk3576-devkit";
+		category = "misc";
+		exclusive = "spi3";
+		description = "Enables UART5 on the SPI3 pins; SPI3 is disabled by this overlay.";
+	};
+
 
 	fragment@0 {
 		target = <&spi3>;
