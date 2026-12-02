@@ -19,8 +19,8 @@
 #include "rk3576-rk806.dtsi"
 #include "rk3576-recomputer-devkit-cam.dtsi"
 / {
-	model = "Seeed Studio ReComputer RK3576 Dev Kit";
-	compatible = "seeed,recomputer rk3576 devkit", "rockchip,rk3576";
+	model = "Seeed Studio reComputer RK3576 DevKit";
+	compatible = "seeed,recomputer-rk3576-devkit", "rockchip,rk3576";
 
 	/delete-node/ chosen;
 

@@ -22,8 +22,8 @@
 #include "rk3588-recomputer-devkit-cam.dtsi"
 
 / {
-	model = "Seeed Studio Recomputer rk3588 Devkit";
-	compatible = "seeed studio,recomputer rk3588 devkit", "rockchip,rk3588";
+	model = "Seeed Studio reComputer RK3588 DevKit";
+	compatible = "seeed,recomputer-rk3588-devkit", "rockchip,rk3588";
 
 	/delete-node/ chosen;
 

@@ -5,8 +5,8 @@
 
 / {
 	metadata {
-		title = "Route recomputer rk3576 devkit HDMI to VP1 and DP to VP0";
-		compatible = "seeed,recomputer rk3576 devkit";
+		title = "Route reComputer RK3576 DevKit HDMI to VP1 and DP to VP0";
+		compatible = "seeed,recomputer-rk3576-devkit";
 		category = "display";
 		description = "Switch display routing so HDMI uses VP1 and DP uses VP0. Sets dclk_vp0_src parent to vpll for 4K@60Hz pixel clock support.";
 	};
