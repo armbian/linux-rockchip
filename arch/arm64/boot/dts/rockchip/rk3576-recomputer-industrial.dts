@@ -40,69 +40,21 @@
 	/delete-node/ chosen;
 
 	/* Type-C0 VBUS 5V, TYPEC5V_PWREN_H = GPIO4_C6 */
-	vcc5v0_otg: vcc5v0-otg {
-		compatible = "regulator-fixed";
-		regulator-name = "vcc5v0_otg";
-		regulator-min-microvolt = <5000000>;
-		regulator-max-microvolt = <5000000>;
-		enable-active-high;
-		gpio = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
-		vin-supply = <&vcc_sys>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&typec5v_pwren>;
-	};
-
-	es8311_sound: es8311-sound {
-		status = "okay";
-		compatible = "rockchip,multicodecs-card";
-		rockchip,card-name = "rockchip-es8311";
-		keyup-threshold-microvolt = <1800000>;
-		/* HP_DET_L = GPIO4_A6 */
-		hp-det-gpio = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
-		/* HP_CTL_H = GPIO4_A4 */
-		hp-con-gpio = <&gpio4 RK_PA4 GPIO_ACTIVE_HIGH>;
-		rockchip,pre-power-on-delay-ms = <30>;
-		rockchip,post-power-down-delay-ms = <40>;
-		rockchip,format = "i2s";
-		rockchip,mclk-fs = <256>;
-		rockchip,cpu = <&sai1>;
-		rockchip,codec = <&es8311>;
-		rockchip,audio-routing =
-			"Headphone", "DIFFERENTIAL OUT",
-			/* No on-board mic: the headset jack MIC contact is the only
-			 * capture source. Route both jack widgets to AMIC (same as
-			 * the devkit dts) so a 4-pole headset mic can record.
-			 */
-			"AMIC", "Main Mic",
-			"AMIC", "Headset Mic";
-		pinctrl-names = "default";
-		pinctrl-0 = <&hp_det &hp_con>;
-	};
-
-	dp0_sound: dp0-sound {
-		compatible = "rockchip,hdmi";
-		rockchip,mclk-fs = <512>;
-		rockchip,card-name = "rockchip-dp0";
-		rockchip,cpu = <&spdif_tx3>;
-		rockchip,codec = <&dp0 1>;
-		rockchip,jack-det;
-	};
-
 	/* USR_LED_R/G/B = GPIO2_A0/A1/A2, STATE_LED = GPIO0_C5 (J12 header) */
 	gpio-leds {
 		compatible = "gpio-leds";
 
-		usr-led-r {
+		user-led-r {
 			gpios = <&gpio2 RK_PA0 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "none";
 		};
 
-		usr-led-g {
+		user-led-g {
 			gpios = <&gpio2 RK_PA1 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "none";
 		};
 
-		usr-led-b {
+		user-led-b {
 			gpios = <&gpio2 RK_PA2 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "none";
 		};
@@ -166,6 +118,15 @@
 			press-threshold-microvolt = <800000>;
 		};
 	};
+
+};
+
+&es8311_sound {
+	status = "okay";
+	/* HP_DET_L = GPIO4_A6, HP_CTL_H = GPIO4_A4 */
+	hp-det-gpio = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
+	hp-con-gpio = <&gpio4 RK_PA4 GPIO_ACTIVE_HIGH>;
+	pinctrl-0 = <&hp_det &hp_con>;
 };
 
 /*
@@ -178,17 +139,6 @@
  */
 
 /* ES8311 I2S, SAI1_M0 */
-&sai1 {
-	status = "okay";
-	rockchip,sai-rx-route = <0 1 2 3>;
-	rockchip,sai-tx-route = <0 1 2 3>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&sai1m0_lrck
-		     &sai1m0_sclk
-		     &sai1m0_sdi0
-		     &sai1m0_sdo0>;
-};
-
 /*
  * I2C0_M1 (GPIO0_C1/C2): carrier codec + Type-C CC controller.
  */
@@ -221,7 +171,7 @@
 		interrupt-parent = <&gpio0>;
 		interrupts = <RK_PB4 IRQ_TYPE_LEVEL_LOW>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&typec_int>;
+		pinctrl-0 = <&aw35615_int>;
 		vbus-supply = <&vcc5v0_otg>;
 		status = "okay";
 
@@ -389,94 +339,9 @@
 	status = "okay";
 };
 
-&combphy0_ps {
-	status = "okay";
-};
-
 /* USB3 OTG0 with 4-lane DP alt-mode on Type-C0 */
-&usbdp_phy {
-	orientation-switch;
-	svid = <0xff01>;
-	rockchip,dp-lane-mux = <0 1 2 3>;
-	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
-	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
-	status = "okay";
-
-	port {
-		#address-cells = <1>;
-		#size-cells = <0>;
-
-		usbdp_phy_orientation_switch: endpoint@0 {
-			reg = <0>;
-			remote-endpoint = <&usbc0_orien_sw>;
-		};
-
-		usbdp_phy_dp_altmode_mux: endpoint@1 {
-			reg = <1>;
-			remote-endpoint = <&dp_altmode_mux>;
-		};
-	};
-};
-
-&u2phy0 {
-	status = "okay";
-};
-
-&u2phy0_otg {
-	rockchip,typec-vbus-det;
-	status = "okay";
-};
-
-&usb_drd0_dwc3 {
-	dr_mode = "otg";
-	usb-role-switch;
-	status = "okay";
-	snps,parkmode-disable-hs-quirk;
-	snps,parkmode-disable-ss-quirk;
-	snps,dis_u3_susphy_quirk;
-	snps,dis_u2_susphy_quirk;
-	port {
-		usb_drd0_role_switch: endpoint {
-			remote-endpoint = <&usbc0_role_sw>;
-		};
-	};
-};
-
 /* DP alt-mode output */
-&dp {
-	status = "okay";
-};
-
-&dp0 {
-	status = "okay";
-};
-
-&dp0_in_vp0 {
-	status = "disabled";
-};
-
-&dp0_in_vp1 {
-	status = "okay";
-};
-
-&dp0_in_vp2 {
-	status = "disabled";
-};
-
 &vp1 {
-	status = "okay";
-};
-
-&route_dp0 {
-	status = "okay";
-	connect = <&vp1_out_dp0>;
-};
-
-&dp0_sound {
-	status = "okay";
-};
-
-&spdif_tx3 {
 	status = "okay";
 };
 
@@ -521,10 +386,10 @@
 
 	usb {
 		/* AW35615 INT */
-		typec_int: typec-int {
+		aw35615_int: aw35615-int {
 			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
 		};
-		typec5v_pwren: typec5v-pwren {
+		vcc5v0_otg_en: vcc5v0-otg-en {
 			rockchip,pins = <4 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
@@ -587,3 +452,18 @@
 	clock-frequency = <32768>;
 	clock-output-names = "xin32k";
 };
+
+/* 4-lane DP alt-mode on Type-C0 (devkits keep the 2-lane default) */
+&usbdp_phy {
+	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
+	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
+	rockchip,dp-lane-mux = <0 1 2 3>;
+};
+
+/* Type-C OTG 5V enable */
+&vcc5v0_otg {
+	gpio = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&vcc5v0_otg_en>;
+};
+

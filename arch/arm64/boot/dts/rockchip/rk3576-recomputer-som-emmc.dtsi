@@ -11,20 +11,8 @@
 
 #include "rk3576-recomputer-som.dtsi"
 
-/* eMMC on module (32/64/128GB, 8-bit HS400) */
+/* eMMC on module (32/64/128GB, 8-bit HS400): enable the common setup */
 &sdhci {
-	bus-width = <8>;
-	no-sdio;
-	no-sd;
-	non-removable;
-	max-frequency = <200000000>;
-	mmc-hs400-1_8v;
-	mmc-hs400-enhanced-strobe;
-	full-pwr-cycle-in-suspend;
 	status = "okay";
 };
 
-/* keep the SFC controller out of the way of the eMMC pads */
-&sfc0 {
-	status = "disabled";
-};
