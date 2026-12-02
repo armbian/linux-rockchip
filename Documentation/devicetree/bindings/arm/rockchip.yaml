@@ -1080,6 +1080,11 @@ properties:
           - const: seeed,recomputer-rk3576-devkit
           - const: rockchip,rk3576
 
+      - description: Seeed Studio reComputer RK3576 Industrial
+        items:
+          - const: seeed,recomputer-rk3576-industrial
+          - const: rockchip,rk3576
+
       - description: Seeed Studio reComputer RK3576 Module DevKit
         items:
           - const: seeed,recomputer-rk3576-module-devkit

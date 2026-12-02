@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Wio-WM6108 (Morse MM6108) HaLow module on the M.2 B-key slot.
+ * Shares SPI3 CS0 with the Mini PCIe LoRa; IRQ GPIO2_B6, reset GPIO2_B7.
+ * The morse transport never toggles reset-gpios and the board has no
+ * pull-up, so the line is hogged high to release the chip.
+ */
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+
+/ {
+	metadata {
+		title = "Enable reComputer RK3576 Industrial Wio-WM6108 HaLow WiFi";
+		compatible = "seeed,recomputer-rk3576-industrial";
+		category = "misc";
+		exclusive = "spi3";
+		description = "MM610x HaLow module on the M.2 B-key slot (SPI3 CS0, replaces the LoRa spidev).";
+	};
+
+	fragment@0 {
+		target = <&spi3>;
+		__overlay__ {
+			spidev@0 {
+				compatible = "spidev";
+				reg = <0>;
+				status = "disabled";
+			};
+
+			m6108: mm6108@0 {
+				compatible = "morse,mm610x-spi";
+				reg = <0>;
+				spi-max-frequency = <50000000>;
+				spi-irq-gpios = <&gpio2 RK_PB6 GPIO_ACTIVE_HIGH>;
+				status = "okay";
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <&gpio2>;
+		__overlay__ {
+			m2b_wm6108_rst_hog: m2b-wm6108-rst-hog {
+				gpio-hog;
+				gpios = <RK_PB7 GPIO_ACTIVE_HIGH>;
+				output-high;
+				line-name = "M2B_PCIE_Reset";
+			};
+		};
+	};
+};
