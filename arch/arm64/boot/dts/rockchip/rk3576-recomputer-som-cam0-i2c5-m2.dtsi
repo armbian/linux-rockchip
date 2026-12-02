@@ -50,7 +50,6 @@
         };
     };
 
-
 	dw9817_0: dw9817@c {
 		compatible = "dongwoon,dw9800w";
 		status = "okay";
@@ -70,7 +69,6 @@
 		reg = <0x1a>;
 		clocks = <&clk_cam_24m>;
 		clock-names = "xclk";
-		/* vana1-supply = <&cam0_pwr>; */
 		pinctrl-names = "default";
 
 		reset-gpios = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;

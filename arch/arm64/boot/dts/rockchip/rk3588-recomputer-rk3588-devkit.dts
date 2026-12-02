@@ -87,7 +87,6 @@
 		vin-supply = <&vcc12v0_sys>;
 	};
 
-
 	vcc5v0_typec: vcc5v0-typec-regulator {
 		compatible = "regulator-fixed";
 		enable-active-high;
@@ -99,7 +98,6 @@
 		regulator-max-microvolt = <5000000>;
 		vin-supply = <&vcc5v0_sys>;
 	};
-
 
 	vcc3v3_ext: vcc3v3-ext-regulator {
 		compatible = "regulator-fixed";
@@ -122,10 +120,8 @@
 		regulator-name = "vcc3v3_pcie30_ssd";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
-		// startup-delay-us = <5000>;
 		vin-supply = <&vcc12v0_sys>;
 	};
-
 
 	vcc3v3_pcie_clk: vcc3v3-pcie-clk-regulator {
 		regulator-boot-on;
@@ -152,7 +148,6 @@
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
 	};
-
 
 	sdmmc_pwr: sdmmc-pwr {
 		compatible = "regulator-fixed";
@@ -196,30 +191,23 @@
 		uart_rts_gpios = <&gpio1 RK_PA2 GPIO_ACTIVE_LOW>;
 		pinctrl-names = "default", "rts_gpio";
 		pinctrl-0 = <&uart6m1_rtsn>;
-		// pinctrl-1 = <&uart6_gpios>;
 		BT,reset_gpio    = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
 		BT,wake_gpio     = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
 		BT,wake_host_irq = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
 		status = "okay";
 	};
 
-
 	fan0: pwm-fan {
 		compatible = "pwm-fan";
 		#cooling-cells = <2>;
 		pwms = <&pwm2 0 50000 0>;
 		cooling-levels = <25 45 60 75 100 130 170 210 255>;
-		// cooling-levels = <0 255>;
 
         interrupt-parent = <&gpio3>;
 		interrupts = <RK_PB6 IRQ_TYPE_EDGE_BOTH>;
 		pulses-per-revolution = <2>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&fan_tach>;
-
-		// rockchip,temp-trips = <
-		// 	25000   1
-		// >;
 
 		rockchip,temp-trips = <
 			38000	1
@@ -231,10 +219,9 @@
 			74000	7
 			80000	8
         >;
- 
+
 		status = "okay";
 	};
-
 
 	hdmi0_sound: hdmi0-sound {
 		status = "okay";
@@ -293,7 +280,6 @@
 
 	};
 
-
 	// /* If hdmirx node is disabled, delete the reserved-memory node here. */
 	reserved-memory {
 		#address-cells = <2>;
@@ -344,12 +330,10 @@
 	};
 };
 
-
 &saradc {
 	status = "okay";
 	vref-supply = <&avcc_1v8_s0>;
 };
-
 
 /***************** storage **************************/
 &sdhci {
@@ -363,7 +347,6 @@
 	mmc-hs200-1_8v;
 	status = "okay";
 };
-
 
 &sdmmc {
         max-frequency = <115000000>;
@@ -380,7 +363,6 @@
         vmmc-supply = <&sdmmc_pwr>;
         status = "okay";
 };
-
 
 &sdio {
 	max-frequency = <100000000>;
@@ -416,20 +398,8 @@
 		spi-tx-bus-width = <1>;
 		spi-rx-bus-width = <4>;
 		status = "okay";
-
-		// partitions {
-		// 	compatible = "fixed-partitions";
-		// 	#address-cells = <1>;
-		// 	#size-cells = <1>;
-
-		// 	loader@0 {
-		// 		label = "loader";
-		// 		reg = <0x0 0x1000000>;
-		// 	};
-		// };
 	};
 };
-
 
 &spi1{
 	status = "okay";
@@ -533,7 +503,6 @@
 	};
 };
 
-
 /************************ uart ************************************/
 
 &uart6 {
@@ -546,7 +515,6 @@
 &tsadc {
 	status = "okay";
 };
-
 
 /***************** HDMI *****************************/
 &display_subsystem {
@@ -616,7 +584,6 @@
 	ddc-i2c-scl-high-time-ns = <9625>;
 	ddc-i2c-scl-low-time-ns = <10000>;
 };
-
 
 &hdmi1_in_vp0 {
 	status = "disabled";
@@ -696,7 +663,6 @@
 
 /********************** I2S **********************************/
 
-
 &i2s0_8ch {
 	status = "okay";
 	rockchip,playback-channels = <2>;
@@ -709,7 +675,6 @@
 		     &i2s0_sdo0>;
 };
 
-
 &i2s5_8ch {
 	status = "okay";
 };
@@ -721,7 +686,6 @@
 &i2s7_8ch {
 	status = "okay";
 };
-
 
 /********************** USB *******************************/
 
@@ -758,11 +722,9 @@
     };
 };
 
-
 &usbdrd3_0 {
     status = "okay";
 };
-
 
 &usbdrd_dwc3_0 {
     status = "okay";
@@ -777,7 +739,6 @@
         };
     };
 };
-
 
 // typec 2
 
@@ -795,7 +756,6 @@
     status = "okay";
 };
 
-
 &usbdrd3_1 {
     status = "okay";
 };
@@ -805,26 +765,6 @@
     status = "okay";
 };
 
-
-// usb2.0 host1
-// &u2phy2 {
-//     status = "okay";
-// };
-
-// &u2phy2_host {
-//     // phy-supply = <&vcc5v0_usb_eth>;
-//     status = "okay";
-// };
-
-// &usb_host0_ehci {
-//     status = "okay";
-// };
-
-// &usb_host0_ohci {
-//     status = "okay";
-// };
-
-// usb2.0 host2
 &u2phy3 {
     status = "okay";
 };
@@ -840,7 +780,6 @@
 &usb_host1_ohci {
     status = "okay";
 };
-
 
 /******************DP************************/
 &dp0 {
@@ -860,7 +799,6 @@
 	status = "okay";
 };
 
-
 /**********************PCIE****************************/
 
 &combphy0_ps {
@@ -870,7 +808,6 @@
 &combphy1_ps {
 	status = "okay";
 };
-
 
 &combphy2_psu {
     status = "okay";
@@ -937,7 +874,6 @@
 	};
 };
 
-
 &pcie30phy {
     rockchip,pcie30-phymode = <PHY_MODE_PCIE_AGGREGATION>;
     status = "okay";
@@ -949,14 +885,12 @@
 	status = "okay";
 };
 
-
 /************************PWM******************************/
 &pwm2 {
     status = "okay";
     pinctrl-names = "active";
     pinctrl-0 = <&pwm2m2_pins>;
 };
-
 
 /************************I2C****************************/
 &i2c0 {
@@ -1120,7 +1054,6 @@
 
 };
 
-
 &i2c7 {
 	status = "okay";
 
@@ -1190,7 +1123,6 @@
 	>;
 };
 
-
 &av1d {
 	status = "okay";
 };
@@ -1236,7 +1168,6 @@
 	status = "okay";
 };
 
-
 &dmc {
 	center-supply = <&vdd_ddr_s0>;
 	mem-supply = <&vdd_log_s0>;
@@ -1246,7 +1177,6 @@
 &dfi {
 	status = "okay";
 };
-
 
 &iep {
 	status = "okay";
@@ -1413,7 +1343,6 @@
 		regulator-suspend-microvolt = <850000>;
 	};
 };
-
 
 &pinctrl {
     fan {

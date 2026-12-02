@@ -13,9 +13,9 @@
         regulator-min-microvolt = <3300000>;
         regulator-max-microvolt = <3300000>;
         enable-active-high;
-        gpio = <&gpio_xten  0  GPIO_ACTIVE_HIGH>; 
-        regulator-boot-on;         
-        regulator-always-on;        
+        gpio = <&gpio_xten  0  GPIO_ACTIVE_HIGH>;
+        regulator-boot-on;
+        regulator-always-on;
     };
 
     cam1_pwr: cam1-pwr {
@@ -25,11 +25,10 @@
         regulator-min-microvolt = <3300000>;
         regulator-max-microvolt = <3300000>;
         enable-active-high;
-        gpio = <&gpio1  RK_PD1  GPIO_ACTIVE_HIGH>; 
-        regulator-boot-on;         
-        regulator-always-on;        
+        gpio = <&gpio1  RK_PD1  GPIO_ACTIVE_HIGH>;
+        regulator-boot-on;
+        regulator-always-on;
     };
-    
 
 	cam0_rst: cam0-rst {
 		compatible = "regulator-fixed";
@@ -91,11 +90,10 @@
         port {
             imx219_out0: endpoint {
                 remote-endpoint = <&mipi_in_ucam2>;
-                data-lanes = <1 2>;					
+                data-lanes = <1 2>;
             };
         };
     };
-
 
 	dw9817_0: dw9817@c {
 		compatible = "dongwoon,dw9800w";
@@ -120,7 +118,6 @@
 		vana1-supply = <&cam0_pwr>;
 		pinctrl-names = "default";
 
-		// reset-gpios = <&gpio 35 GPIO_ACTIVE_LOW>;
 		rockchip,camera-module-index = <0>;
 		rockchip,camera-module-facing = "front";
 		rockchip,camera-module-name = "rpi-camera-v3";
@@ -156,7 +153,7 @@
         port {
             imx219_out1: endpoint {
                 remote-endpoint = <&mipi_in_ucam3>;
-                data-lanes = <1 2>;					
+                data-lanes = <1 2>;
             };
         };
     };
@@ -182,7 +179,6 @@
 		reg = <0x1a>;
 		clocks = <&clk_cam_24m_1>;
 		clock-names = "xclk";
-		// reset-gpios = <&gpio 35 GPIO_ACTIVE_LOW>;
 		vana1-supply = <&cam1_pwr>;
 		pinctrl-names = "default";
 		rockchip,camera-module-index = <1>;
@@ -195,7 +191,7 @@
                 remote-endpoint = <&mipi_in_ucam5>;
                 data-lanes = <1 2>;
                 link-frequencies = /bits/ 64 <450000000>;
-				
+
             };
 		};
 	};
@@ -443,20 +439,4 @@
 	status = "disabled";
 };
 
-
-// &rkisp_vir0_sditf {
-// 	status = "okay";
-// };
-
-// &rkvpss_vir0 {
-// 	status = "okay";
-// };
-
-// &rkisp_vir1_sditf {
-//     status = "okay";
-// };
-
-// &rkvpss_vir1 {
-//     status = "okay";
-// };
 /*-----------------------------------------------------------------------*/

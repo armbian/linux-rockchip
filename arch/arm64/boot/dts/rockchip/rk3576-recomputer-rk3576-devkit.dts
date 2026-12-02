@@ -18,6 +18,7 @@
 #include "rk3576-linux.dtsi"
 #include "rk3576-rk806.dtsi"
 #include "rk3576-recomputer-devkit-cam.dtsi"
+
 / {
 	model = "Seeed Studio reComputer RK3576 DevKit";
 	compatible = "seeed,recomputer-rk3576-devkit", "rockchip,rk3576";
@@ -149,7 +150,6 @@
 		pinctrl-0 = <&vcc5v0_otg_en>;
 	};
 
-
 	vcc3v3_pcie: vcc3v3-pcie {
 		compatible = "regulator-fixed";
 		regulator-name = "vcc3v3_pcie";
@@ -208,13 +208,12 @@
 	wireless_wlan: wireless-wlan {
 		compatible = "wlan-platdata";
 		wifi_chip_type = "fcs960k";
-		clocks = <&pcf8563>; 
+		clocks = <&pcf8563>;
 		clock-names = "ext_clock";
 		pinctrl-names = "default";
 		pinctrl-0 = <&wifi_host_wake_irq>;
 		WIFI,host_wake_irq = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
 	};
-
 
 	wireless_bluetooth: wireless-bluetooth {
 		compatible = "bluetooth-platdata";
@@ -246,7 +245,6 @@
 		rockchip,jack-det;
 	};
 
-
 	es8311_sound: es8311-sound {
 		status = "okay";
 		compatible = "rockchip,multicodecs-card";
@@ -277,30 +275,22 @@
 	gpio-leds {
 		compatible = "gpio-leds";
 
-		// power-led {
-		// 	gpios = <&gpio0 RK_PB4 GPIO_ACTIVE_HIGH>;
-		// 	linux,default-trigger = "default-on";
-		// };
-
 		user-led {
 			gpios = <&gpio_xten 9 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "heartbeat";
 		};
 	};
 
-
 };
-
 
 &gpio0 {
     usb_hub_reset_hog: usb-hub-reset-hog {
         gpio-hog;
         gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
-        output-high;              
+        output-high;
         line-name = "usb_hub_reset";
     };
 };
-
 
 &sfc0 {
 	status = "okay";
@@ -309,7 +299,7 @@
 	#size-cells = <0>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&fspi0_pins>;
-	
+
 	spi_flash: spi-flash@0 {
 		#address-cells = <1>;
 		#size-cells = <0>;
@@ -342,16 +332,6 @@
 		reg = <1>;
 		status = "okay";
 	};
-
-	// m6108: mm6108@1 {
-	// 	compatible = "morse,mm610x-spi";
-	// 	reg = <1>;
-	// 	spi-max-frequency = <50000000>;
-	// 	spi-irq-gpios = <&gpio0 RK_PA0 GPIO_ACTIVE_HIGH>;
-	// 	// reset-gpios = <&gpio_xten 4 GPIO_ACTIVE_HIGH>;
-	// 	// power-gpios = <&gpio1 RK_PB1 GPIO_ACTIVE_HIGH>, <&gpio1 RK_PB2 GPIO_ACTIVE_HIGH>;
-	// 	status = "okay";
- 	// };
 
 };
 
@@ -558,7 +538,6 @@
 	ddc-i2c-scl-low-time-ns = <5000>;
 };
 
-
 &hdmi_in_vp0 {
 	status = "okay";
 };
@@ -617,12 +596,6 @@
 	snps,reset-delays-us = <0 20000 100000>;
 
 	pinctrl-names = "default";
-	// pinctrl-0 = <&eth0m0_miim
-	// 	     &eth0m0_tx_bus2
-	// 	     &eth0m0_rx_bus2
-	// 	     &eth0m0_rgmii_clk
-	// 	     &eth0m0_rgmii_bus
-	// 	     &ethm0_clk0_25m_out>;
 
 	pinctrl-0 = <&eth0m0_miim
 		     &eth0m0_tx_bus2
@@ -630,7 +603,6 @@
 		     &eth0m0_rgmii_clk
 		     &eth0m0_rgmii_bus>;
 	tx_delay = <0x20>;
-	/* rx_delay = <0x3f>; */
 
 	phy-handle = <&rgmii_phy0>;
 	status = "okay";
@@ -640,7 +612,6 @@
 	/* Use rgmii-rxid mode to disable rx delay inside Soc */
 	phy-mode = "rgmii-rxid";
 	clock_in_out = "output";
-	
 
 	snps,reset-gpio = <&gpio2 RK_PB4 GPIO_ACTIVE_LOW>;
 	snps,reset-active-low;
@@ -655,7 +626,6 @@
 		     &eth1m0_rgmii_bus>;
 
 	tx_delay = <0x1a>;
-	/* rx_delay = <0x3f>; */
 
 	phy-handle = <&rgmii_phy1>;
 	status = "okay";
@@ -687,7 +657,6 @@
 		     &sai1m0_sdi0
 		     &sai1m0_sdo2>;
 };
-
 
 &sai6 {
 	status = "okay";
@@ -733,9 +702,7 @@
 	status = "okay";
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart4m1_xfer &uart4m1_ctsn>;
-	// uart-has-rtscts;
 };
-
 
 &combphy0_ps {
 	status = "okay";
@@ -752,7 +719,6 @@
 	status = "okay";
 };
 
-
 &i2c4 {
 	status = "okay";
 	pinctrl-0 = <&i2c4m3_xfer>;
@@ -762,7 +728,7 @@
 		reg = <0x21>;
 		gpio-controller;
 		#gpio-cells = <2>;
-		
+
 		interrupt-controller;
 		gpio-line-names =
 		"MIPI_DPHY_CSI0_IO1"	,"USB_USB30_PWREN_H",
@@ -773,10 +739,9 @@
 		"USER_LED_G"	,"P13",
 		"P14"	,"P15",
 		"P16"	,"P17";
-		
+
 		gpio-line-offsets = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>, <8>, <9>, <10>, <11>, <12>, <13>, <14>, <15>;
 	};
-
 
 	eeprom:	at24c256@57 {
 		status = "okay";
@@ -884,46 +849,6 @@
 
 };
 
-// &gpio_xten {
-// 	lte_reset_hog: lte-reset-hog {
-// 		gpio-hog;
-// 		gpios = <4 GPIO_ACTIVE_HIGH>;
-// 		output-high;              
-// 		line-name = "lte_reset";
-// 	};
-// };
-
-
-// /* usb OTG 0 */
-// &u2phy0 {
-// 	status = "okay";
-// };
-
-// &u2phy0_otg {
-// 	vbus-supply = <&vcc5v0_otg>;
-// 	status = "okay";
-// };
-
-// &usb_drd0_dwc3 {
-// 	extcon = <&u2phy0>;
-// 	dr_mode = "host";
-// 	status = "okay";
-// };
-
-// &usbdp_phy {
-// 	rockchip,dp-lane-mux = <2 3>;
-// 	status = "okay";
-// };
-
-// &usbdp_phy_dp {
-// 	status = "disabled";
-// };
-
-// &usbdp_phy_u3 {
-// 	status = "okay";
-// };
-
-
 /* USB3 OTG0/DP1.4 Alt */
 &usbdp_phy {
 	orientation-switch;
@@ -947,7 +872,6 @@
 		};
 	};
 };
-
 
 &usb_drd0_dwc3 {
 	dr_mode = "otg";
@@ -1012,7 +936,6 @@
 	status = "okay";
 };
 
-
 /* usb OTG 1 */
 &u2phy1 {
 	status = "okay";
@@ -1056,7 +979,7 @@
 	};
 
 	usb {
-		// TYPE-C 
+		// TYPE-C
 		aw35615_int: aw35615-int {
 			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
 		};

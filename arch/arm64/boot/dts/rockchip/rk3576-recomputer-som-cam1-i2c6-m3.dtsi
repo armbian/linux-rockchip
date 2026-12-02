@@ -70,7 +70,6 @@
 		status = "okay";
 		reg = <0x0c>;
 		VDD-supply = <&cam1_rst>;
-		/* power-supply = <&cam1_pwr>; */
 		rockchip,camera-module-index = <1>;
 		rockchip,vcm-start-current = <10>;
 		rockchip,vcm-rated-current = <85>;
@@ -86,7 +85,6 @@
 		clocks = <&clk_cam_24m_1>;
 		clock-names = "xclk";
 		reset-gpios = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
-		/* vana1-supply = <&cam1_pwr>; */
 		pinctrl-names = "default";
 		rockchip,camera-module-index = <1>;
 		rockchip,camera-module-facing = "front";

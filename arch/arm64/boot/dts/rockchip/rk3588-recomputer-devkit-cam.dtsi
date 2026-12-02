@@ -73,7 +73,7 @@
 
 	imx219_0: imx219@10 {
 		status = "disabled";
-		
+
 		compatible = "sony,imx219";
 		reg = <0x10>;
 		clocks = <&clk_cam_24m>;
