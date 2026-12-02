@@ -14,27 +14,8 @@
 
 #include "rk3576-recomputer-som.dtsi"
 
-/* eMMC pads are reused by SFC0 on this variant */
-&sdhci {
-	status = "disabled";
-};
-
+/* eMMC pads are reused by SFC0 on this variant; sdhci keeps the
+ * common disabled default, SFC0 carries the NOR. */
 &sfc0 {
 	status = "okay";
-	max-freq = <50000000>;
-	#address-cells = <1>;
-	#size-cells = <0>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&fspi0_pins>;
-
-	spi_flash: spi-flash@0 {
-		#address-cells = <1>;
-		#size-cells = <0>;
-		compatible = "jedec,spi-nor";
-		reg = <0x0>;
-		spi-max-frequency = <50000000>;
-		spi-tx-bus-width = <1>;
-		spi-rx-bus-width = <4>;
-		status = "okay";
-	};
 };
