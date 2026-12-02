@@ -391,7 +391,6 @@
 		     &eth0m0_rgmii_bus>;
 
 	tx_delay = <0x20>;
-	/* rx_delay = <0x3f>; */
 
 	phy-handle = <&rgmii_phy0>;
 	status = "okay";

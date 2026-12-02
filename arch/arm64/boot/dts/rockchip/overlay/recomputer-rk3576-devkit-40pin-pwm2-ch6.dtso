@@ -1,5 +1,6 @@
 /dts-v1/;
 /plugin/;
+
 #include <dt-bindings/usb/pd.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pwm/pwm.h>
@@ -10,6 +11,7 @@
 #include <dt-bindings/sensor-dev.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pinctrl/rockchip.h>
+
 / {
 
 	fragment@0 {

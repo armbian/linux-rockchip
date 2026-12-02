@@ -11,6 +11,7 @@
 #include "rk3576-recomputer-som-cam.dtsi"
 #include "rk3576-recomputer-som-cam0-i2c5-m2.dtsi"
 #include "rk3576-recomputer-som-cam1-i2c6-m3.dtsi"
+
 / {
 	model = "Seeed Studio reComputer RK3576 Module DevKit";
 	compatible = "seeed,recomputer-rk3576-module-devkit", "rockchip,rk3576";
@@ -52,7 +53,6 @@
 		pinctrl-0 = <&vcc5v0_otg_en>;
 	};
 
-
 	vcc3v3_pcie: vcc3v3-pcie {
 		compatible = "regulator-fixed";
 		regulator-name = "vcc3v3_pcie";
@@ -87,7 +87,6 @@
 		rockchip,jack-det;
 	};
 
-
 	es8311_sound: es8311-sound {
 		status = "okay";
 		compatible = "rockchip,multicodecs-card";
@@ -117,11 +116,6 @@
 	gpio-leds {
 		compatible = "gpio-leds";
 
-		// power-led {
-		// 	gpios = <&gpio0 RK_PB4 GPIO_ACTIVE_HIGH>;
-		// 	linux,default-trigger = "default-on";
-		// };
-
 		user-led {
 			gpios = <&gpio0 RK_PB5 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "heartbeat";
@@ -129,12 +123,11 @@
 	};
 };
 
-
 &gpio0 {
     usb_hub_reset_hog: usb-hub-reset-hog {
         gpio-hog;
         gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
-        output-high;              
+        output-high;
         line-name = "usb_hub_reset";
     };
 };
@@ -399,7 +392,6 @@
 	};
 };
 
-
 &usb_drd0_dwc3 {
 	dr_mode = "otg";
 	usb-role-switch;
@@ -463,7 +455,6 @@
 	status = "okay";
 };
 
-
 &pwm2_8ch_7 {
 	pinctrl-0 = <&pwm2m2_ch7>;
 	status = "okay";
@@ -517,7 +508,7 @@
 	};
 
 	usb {
-		// TYPE-C 
+		// TYPE-C
 		aw35615_int: aw35615-int {
 			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
 		};
@@ -528,7 +519,6 @@
 			rockchip,pins = <2 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
-
 
 	fan {
 		fan_tach: fan-tach {

@@ -1,5 +1,6 @@
 /dts-v1/;
 /plugin/;
+
 #include <dt-bindings/usb/pd.h>
 #include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/pwm/pwm.h>
@@ -12,7 +13,6 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 
 / {
-
 
 	fragment@0 {
 		target-path = "/";
@@ -59,7 +59,6 @@
 		};
 	};
 
-
 	fragment@2 {
 		target = <&dsi>;
 
@@ -94,7 +93,6 @@
 		};
 	};
 
-
 	fragment@3 {
 		target = <&vp2>;
 
@@ -103,14 +101,12 @@
 		};
 	};
 
-
 	fragment@4 {
 		target = <&dsi_in_vopl>;
 		__overlay__ {
 			status = "disabled";
 		};
 	};
-
 
 	fragment@5 {
 		target = <&dsi_in_vp2>;
@@ -144,6 +140,5 @@
 			connect = <&vp2_out_dsi>;
 		};
 	};
-
 
 };
