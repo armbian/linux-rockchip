@@ -6,7 +6,7 @@
  */
 
 /dts-v1/;
-#include "rk3576-recomputer-som-emmc.dtsi"
+#include "rk3576-recomputer-som.dtsi"
 #include "rk3576-recomputer-som-cam.dtsi"
 #include "rk3576-recomputer-som-cam0-i2c5-m2.dtsi"
 #include "rk3576-recomputer-som-cam1-i2c6-m3.dtsi"

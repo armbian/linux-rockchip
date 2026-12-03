@@ -11,8 +11,8 @@
 #include "rk3576-recomputer-common.dtsi"
 
 /*
- * Boot storage: eMMC (default) or SPI NOR (R591-R596 stuffing), mutually
- * exclusive — one of -som-emmc.dtsi / -som-flash.dtsi includes this file.
+ * Boot storage: eMMC by default; the SPI NOR stuffing option (R591-R596)
+ * lives in som-flash.dtsi, which disables sdhci and enables sfc0.
  */
 
 / {
@@ -67,6 +67,11 @@
 /* WiFi (WL6201S) */
 &sdio {
 	max-frequency = <200000000>;
+};
+
+/* U36 eMMC (32/64/128GB, 8-bit HS400), R591-R596 DNP */
+&sdhci {
+	status = "okay";
 };
 
 /* Keep the GPU rail on: a late panfrost attach on a dropped rail panics. */
