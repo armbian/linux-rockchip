@@ -310,6 +310,27 @@
 	clock-output-names = "xin32k";
 };
 
+&pinctrl {
+	headphone {
+		hp_det: hp-det {
+			rockchip,pins = <4 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+		hp_con: hp-con {
+			rockchip,pins = <4 RK_PA4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	usb {
+		/* AW35615 INT */
+		aw35615_int: aw35615-int {
+			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+		vcc5v0_otg_en: vcc5v0-otg-en {
+			rockchip,pins = <4 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
 &gpio0 {
 	/* USB5744 hub reset, UPR (GPIO0_C3) */
 	usb_hub_reset_hog: usb-hub-reset-hog {
@@ -372,25 +393,4 @@
 		"GMAC1_TXCTL", "GMAC1_RXD0", "GMAC1_RXD1", "GMAC1_RXCTL",
 		/* GPIO2_D4-D7 */
 		"GMAC1_MDC", "GMAC1_MDIO", "SX1261_BUSY", "BUZZER_EN";
-};
-
-&pinctrl {
-	headphone {
-		hp_det: hp-det {
-			rockchip,pins = <4 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-		hp_con: hp-con {
-			rockchip,pins = <4 RK_PA4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	usb {
-		/* AW35615 INT */
-		aw35615_int: aw35615-int {
-			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-		vcc5v0_otg_en: vcc5v0-otg-en {
-			rockchip,pins = <4 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
 };

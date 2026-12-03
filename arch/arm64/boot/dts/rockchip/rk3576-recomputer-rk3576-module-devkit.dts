@@ -155,6 +155,69 @@
 	status = "okay";
 };
 
+&pinctrl {
+	i2c4 {
+		i2c4m1_xfer_pullup: i2c4m1-xfer-pullup {
+			rockchip,pins =
+				<4 RK_PA4 11 &pcfg_pull_up_smt>,
+				<4 RK_PA6 11 &pcfg_pull_up_smt>;
+		};
+	};
+
+	i2c7 {
+		i2c7m1_xfer_pullup: i2c7m1-xfer-pullup {
+			rockchip,pins =
+				<3 RK_PA0 11 &pcfg_pull_up_smt>,
+				<3 RK_PA1 11 &pcfg_pull_up_smt>;
+		};
+	};
+
+	i2c8 {
+		i2c8m2_xfer_pullup: i2c8m2-xfer-pullup {
+			rockchip,pins =
+				<2 RK_PB6 11 &pcfg_pull_up_smt>,
+				<2 RK_PB7 11 &pcfg_pull_up_smt>;
+		};
+	};
+
+	fan {
+		fan_tach: fan-tach {
+			rockchip,pins = <0 RK_PD0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	sdmmc {
+		sdmmc_pwr_en: sdmmc-pwr-en {
+			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	headphone {
+		hp_det: hp-det {
+			rockchip,pins = <2 RK_PD4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+		hp_con: hp-con {
+			rockchip,pins = <0 RK_PC2 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	usb {
+		/* Type-C0 */
+		aw35615_int: aw35615-int {
+			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+		vcc5v0_otg_en: vcc5v0-otg-en {
+			rockchip,pins = <0 RK_PC1 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	pcie {
+		pcie_pwr_en: pcie-pwr-en {
+			rockchip,pins = <2 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
 &gpio0 {
 	usb_hub_reset_hog: usb-hub-reset-hog {
 		gpio-hog;
@@ -277,67 +340,4 @@
 		"", "", "", "",
 		/* GPIO4_D4-D7 */
 		"", "", "", "";
-};
-
-&pinctrl {
-	i2c4 {
-		i2c4m1_xfer_pullup: i2c4m1-xfer-pullup {
-			rockchip,pins =
-				<4 RK_PA4 11 &pcfg_pull_up_smt>,
-				<4 RK_PA6 11 &pcfg_pull_up_smt>;
-		};
-	};
-
-	i2c7 {
-		i2c7m1_xfer_pullup: i2c7m1-xfer-pullup {
-			rockchip,pins =
-				<3 RK_PA0 11 &pcfg_pull_up_smt>,
-				<3 RK_PA1 11 &pcfg_pull_up_smt>;
-		};
-	};
-
-	i2c8 {
-		i2c8m2_xfer_pullup: i2c8m2-xfer-pullup {
-			rockchip,pins =
-				<2 RK_PB6 11 &pcfg_pull_up_smt>,
-				<2 RK_PB7 11 &pcfg_pull_up_smt>;
-		};
-	};
-
-	fan {
-		fan_tach: fan-tach {
-			rockchip,pins = <0 RK_PD0 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	sdmmc {
-		sdmmc_pwr_en: sdmmc-pwr-en {
-			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
-
-	headphone {
-		hp_det: hp-det {
-			rockchip,pins = <2 RK_PD4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-		hp_con: hp-con {
-			rockchip,pins = <0 RK_PC2 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	usb {
-		/* Type-C0 */
-		aw35615_int: aw35615-int {
-			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-		vcc5v0_otg_en: vcc5v0-otg-en {
-			rockchip,pins = <0 RK_PC1 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	pcie {
-		pcie_pwr_en: pcie-pwr-en {
-			rockchip,pins = <2 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
 };
