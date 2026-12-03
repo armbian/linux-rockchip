@@ -25,7 +25,20 @@
 			linux,default-trigger = "heartbeat";
 		};
 	};
+};
 
+&vcc3v3_pcie {
+	gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pcie_pwr_en>;
+	status = "okay";
+};
+
+/* Type-C OTG 5V enable */
+&vcc5v0_otg {
+	gpio = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&vcc5v0_otg_en>;
 };
 
 &fan0 {
@@ -114,13 +127,6 @@
 	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
 };
 
-/* Type-C OTG 5V enable */
-&vcc5v0_otg {
-	gpio = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&vcc5v0_otg_en>;
-};
-
 &i2c5 {
 	pinctrl-0 = <&i2c5m2_xfer>;
 	status = "okay";
@@ -137,13 +143,6 @@
 
 /* Fills the usbc0 and es8311 stubs above. */
 #include "rk3576-recomputer-i2c-devs.dtsi"
-
-&vcc3v3_pcie {
-	gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&pcie_pwr_en>;
-	status = "okay";
-};
 
 &pcie0 {
 	pinctrl-names = "default";

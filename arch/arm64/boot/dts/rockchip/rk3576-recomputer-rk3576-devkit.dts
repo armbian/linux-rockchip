@@ -115,6 +115,29 @@
 	};
 };
 
+&vcc3v3_pcie {
+	regulator-boot-on;
+	regulator-always-on;
+	gpios = <&gpio0 RK_PB5 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pcie_pwr_en>;
+	status = "okay";
+};
+
+/* Type-C OTG 5V enable */
+&vcc5v0_otg {
+	gpio = <&gpio2 RK_PB6 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&vcc5v0_otg_en>;
+};
+
+/* fan */
+
+&pwm0_2ch_0 {
+	pinctrl-0 = <&pwm0m3_ch0>;
+	status = "okay";
+};
+
 &fan0 {
 	cooling-levels = <25 45 60 75 100 130 170 210 255>;
 	pwms = <&pwm0_2ch_0 0 60000 0>;
@@ -160,11 +183,7 @@
 	};
 };
 
-&pwm0_2ch_0 {
-	pinctrl-0 = <&pwm0m3_ch0>;
-	status = "okay";
-};
-
+/* Ethernet. */
 &gmac0 {
 	snps,reset-gpio = <&gpio2 RK_PB3 GPIO_ACTIVE_LOW>;
 	snps,reset-active-low;
@@ -211,6 +230,7 @@
 	};
 };
 
+/* TF card. */
 &sdmmc {
 	status = "okay";
 };
@@ -222,18 +242,13 @@
 	status = "okay";
 };
 
+/* SPI NOR carries the bootloader; the whole chip is one MTD device. */
 &sfc0 {
 	status = "okay";
-	partitions {
-		compatible = "fixed-partitions";
-		#address-cells = <1>;
-		#size-cells = <1>;
+};
 
-		loader@0 {
-			label = "loader";
-			reg = <0x0 0x1000000>;
-		};
-	};
+&spi_flash {
+	status = "okay";
 };
 
 /* WiFi. */
@@ -282,13 +297,6 @@
 &usbdp_phy {
 	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
 	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
-};
-
-/* Type-C OTG 5V enable */
-&vcc5v0_otg {
-	gpio = <&gpio2 RK_PB6 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&vcc5v0_otg_en>;
 };
 
 /* USB2/USB3 OTG1. */
@@ -366,15 +374,6 @@
 		reg = <1>;
 		status = "okay";
 	};
-};
-
-&vcc3v3_pcie {
-	regulator-boot-on;
-	regulator-always-on;
-	gpios = <&gpio0 RK_PB5 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&pcie_pwr_en>;
-	status = "okay";
 };
 
 &pcie0 {

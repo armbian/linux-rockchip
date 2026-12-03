@@ -126,6 +126,13 @@
 
 };
 
+/* Type-C0 VBUS 5V, TYPEC5V_PWREN_H */
+&vcc5v0_otg {
+	gpio = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&vcc5v0_otg_en>;
+};
+
 /* Debug console: CH343P USB-UART on Type-C1, UART0_M0; the
  * fiq-debugger owns serial-id 0, so &uart0 must stay disabled. */
 &es8311_sound {
@@ -209,13 +216,6 @@
 	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
 	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
 	rockchip,dp-lane-mux = <0 1 2 3>;
-};
-
-/* Type-C0 VBUS 5V, TYPEC5V_PWREN_H */
-&vcc5v0_otg {
-	gpio = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&vcc5v0_otg_en>;
 };
 
 /* I2C0_M1: carrier codec + Type-C CC controller. */
