@@ -14,8 +14,11 @@
 
 #include "rk3576-recomputer-som.dtsi"
 
-/* eMMC pads are reused by SFC0 on this variant; sdhci keeps the
- * common disabled default, SFC0 carries the NOR. */
+/* Back out the eMMC default: pads carry SFC0 on this variant. */
+&sdhci {
+	status = "disabled";
+};
+
 &sfc0 {
 	status = "okay";
 };

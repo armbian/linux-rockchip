@@ -29,7 +29,7 @@
 #include <dt-bindings/display/drm_mipi_dsi.h>
 #include <dt-bindings/display/rockchip_vop.h>
 #include <dt-bindings/sensor-dev.h>
-#include "rk3576-recomputer-som-emmc.dtsi"
+#include "rk3576-recomputer-som.dtsi"
 
 / {
 	model = "Seeed Studio reComputer RK3576 Industrial";
