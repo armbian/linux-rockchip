@@ -236,7 +236,7 @@
 };
 
 &mdio1 {
-	rgmii_phy1: phy@1 {
+	rgmii_phy1: ethernet-phy@0 {
 		compatible = "ethernet-phy-ieee802.3-c22";
 		realtek,clkout-disable;
 		reg = <0x0>;
