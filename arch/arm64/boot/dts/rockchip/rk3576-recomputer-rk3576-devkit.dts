@@ -278,6 +278,7 @@
 		#gpio-cells = <2>;
 
 		interrupt-controller;
+		#interrupt-cells = <2>;
 		gpio-line-names =
 		"MIPI_DPHY_CSI0_IO1"	,"USB_USB30_PWREN_H",
 		"USB_HOST_PWREN_H"	,"BRD_ID_WP",
@@ -288,7 +289,8 @@
 		"P14"	,"P15",
 		"P16"	,"P17";
 
-		gpio-line-offsets = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>, <8>, <9>, <10>, <11>, <12>, <13>, <14>, <15>;
+		gpio-line-offsets = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>,
+			<8>, <9>, <10>, <11>, <12>, <13>, <14>, <15>;
 	};
 
 	eeprom:	eeprom@57 {
