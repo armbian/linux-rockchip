@@ -2,11 +2,9 @@
 /*
  * Seeed Studio reComputer RK3576 DevKit
  *
- * Single-board devkit (no SoM/carrier split):
- *   - Dual GbE RTL8211F-CG (RGMII), HDMI Type-A, ES8311 codec + HP jack
- *   - Type-C0: USB3 OTG + 2-lane DP alt-mode (AW35615 CC controller)
- *   - USB3 host on OTG1, WiFi/BT combo, TF card, eMMC/SPI-NOR stuffing
- *   - pwm fan with tach, adc-keys, PCA9535 IO expander, MIPI CSI connector
+ * Dual GbE RTL8211F-CG (RGMII), HDMI Type-A, ES8311 codec + HP jack,
+ * Type-C0 USB3 OTG + 2-lane DP alt-mode, USB3 host on OTG1, WiFi/BT,
+ * TF card, eMMC/SPI-NOR stuffing, fan with tach, PCA9535, MIPI CSI.
  *
  * Copyright (c) 2026 Seeed Studio
  */
@@ -36,6 +34,15 @@
 		};
 	};
 
+	gpio-leds {
+		compatible = "gpio-leds";
+
+		state-led {
+			gpios = <&gpio_xten 9 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+		};
+	};
+
 	vcc5v0_usb30_host: vcc5v0-usb30-host {
 		compatible = "regulator-fixed";
 		regulator-name = "vcc5v0_usb30_host";
@@ -47,74 +54,9 @@
 		gpio = <&gpio_xten 1 GPIO_ACTIVE_HIGH>;
 		vin-supply = <&vcc_sys>;
 	};
-
-	vcc5v0_host: vcc5v0-host {
-		compatible = "regulator-fixed";
-		regulator-name = "vcc5v0_host";
-		regulator-boot-on;
-		regulator-always-on;
-		regulator-min-microvolt = <5000000>;
-		regulator-max-microvolt = <5000000>;
-		enable-active-high;
-		gpio = <&gpio_xten 2 GPIO_ACTIVE_HIGH>;
-		vin-supply = <&vcc_sys>;
-	};
-
-	gpio_exp_3v3_en: gpio-exp-3v3-en {
-		compatible = "regulator-fixed";
-		regulator-name = "exp_3v3_en";
-		regulator-min-microvolt = <3300000>;
-		regulator-max-microvolt = <3300000>;
-		regulator-always-on;
-		regulator-boot-on;
-		enable-active-high;
-		gpios = <&gpio2 RK_PA7 GPIO_ACTIVE_HIGH>;
-		pinctrl-names = "default";
-		pinctrl-0 = <&vsys_3v3_exp_en>;
-	};
-
-	sdio_pwrseq: sdio-pwrseq {
-		compatible = "mmc-pwrseq-simple";
-		pinctrl-names = "default";
-		pinctrl-0 = <&wifi_poweren_gpio>;
-
-		/* SDIO_RESET_L_WL_REG_ON or PDN, depending on the card. */
-		post-power-on-delay-ms = <200>;
-		reset-gpios = <&gpio1 RK_PC6 GPIO_ACTIVE_LOW>;
-	};
-
-	wireless_wlan: wireless-wlan {
-		compatible = "wlan-platdata";
-		wifi_chip_type = "fcs960k";
-		clocks = <&pcf8563>;
-		clock-names = "ext_clock";
-		pinctrl-names = "default";
-		pinctrl-0 = <&wifi_host_wake_irq>;
-		WIFI,host_wake_irq = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
-	};
-
-	wireless_bluetooth: wireless-bluetooth {
-		compatible = "bluetooth-platdata";
-		uart_rts_gpios = <&gpio1 RK_PC2 GPIO_ACTIVE_LOW>;
-		pinctrl-names = "default", "rts_gpio";
-		pinctrl-0 = <&uart4m1_rtsn>;
-		pinctrl-1 = <&uart4_gpios>;
-		BT,reset_gpio    = <&gpio1 RK_PC7 GPIO_ACTIVE_HIGH>;
-		BT,wake_gpio     = <&gpio1 RK_PD4 GPIO_ACTIVE_HIGH>;
-		BT,wake_host_irq = <&gpio0 RK_PB1 GPIO_ACTIVE_HIGH>;
-		status = "okay";
-	};
-
-	gpio-leds {
-		compatible = "gpio-leds";
-
-		state-led {
-			gpios = <&gpio_xten 9 GPIO_ACTIVE_HIGH>;
-			linux,default-trigger = "heartbeat";
-		};
-	};
 };
 
+/* Nodes live in common.dtsi */
 &vcc3v3_pcie {
 	regulator-boot-on;
 	regulator-always-on;
@@ -124,15 +66,76 @@
 	status = "okay";
 };
 
-/* Type-C OTG 5V enable */
 &vcc5v0_otg {
-	gpio = <&gpio2 RK_PB6 GPIO_ACTIVE_HIGH>;
+	gpios = <&gpio2 RK_PB6 GPIO_ACTIVE_HIGH>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&vcc5v0_otg_en>;
 };
 
-/* fan */
+&sdmmc_pwr {
+	gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc_pwr_en>;
+	status = "okay";
+};
 
+&es8311_sound {
+	io-channels = <&saradc 3>;
+	io-channel-names = "adc-detect";
+	poll-interval = <100>;
+	hp-det-gpio = <&gpio2 RK_PB7 GPIO_ACTIVE_HIGH>;
+	hp-con-gpio = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
+	pinctrl-0 = <&hp_det &hp_con>;
+	status = "okay";
+};
+
+/* Ethernet */
+&gmac0 {
+	snps,reset-gpio = <&gpio2 RK_PB3 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	status = "okay";
+};
+
+&mdio0 {
+	rgmii_phy0: ethernet-phy@0 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		realtek,clkout-disable;
+		reg = <0x0>;
+	};
+};
+
+&gmac1 {
+	/* rgmii-rxid: no SoC-side rx delay */
+	phy-mode = "rgmii-rxid";
+	clock_in_out = "output";
+
+	snps,reset-gpio = <&gpio2 RK_PB4 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+	/* reset: 20ms, 100ms for rtl8211f */
+	snps,reset-delays-us = <0 20000 100000>;
+
+	pinctrl-names = "default";
+	pinctrl-0 = <&eth1m0_miim
+		     &eth1m0_tx_bus2
+		     &eth1m0_rx_bus2
+		     &eth1m0_rgmii_clk
+		     &eth1m0_rgmii_bus>;
+
+	tx_delay = <0x1a>;
+
+	phy-handle = <&rgmii_phy1>;
+	status = "okay";
+};
+
+&mdio1 {
+	rgmii_phy1: ethernet-phy@0 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		realtek,clkout-disable;
+		reg = <0x0>;
+	};
+};
+
+/* PWM fan with tach */
 &pwm0_2ch_0 {
 	pinctrl-0 = <&pwm0m3_ch0>;
 	status = "okay";
@@ -183,107 +186,24 @@
 	};
 };
 
-/* Ethernet. */
-&gmac0 {
-	snps,reset-gpio = <&gpio2 RK_PB3 GPIO_ACTIVE_LOW>;
-	snps,reset-active-low;
-
-	status = "okay";
-};
-
-&mdio0 {
-	rgmii_phy0: ethernet-phy@0 {
-		compatible = "ethernet-phy-ieee802.3-c22";
-		realtek,clkout-disable;
-		reg = <0x0>;
+/* USB hub reset */
+&gpio0 {
+	usb-hub-reset-hog {
+		gpio-hog;
+		gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "usb_hub_reset";
 	};
 };
 
-&gmac1 {
-	/* rgmii-rxid: no SoC-side rx delay */
-	phy-mode = "rgmii-rxid";
-	clock_in_out = "output";
-
-	snps,reset-gpio = <&gpio2 RK_PB4 GPIO_ACTIVE_LOW>;
-	snps,reset-active-low;
-	/* reset: 20ms, 100ms for rtl8211f */
-	snps,reset-delays-us = <0 20000 100000>;
-
-	pinctrl-names = "default";
-	pinctrl-0 = <&eth1m0_miim
-		     &eth1m0_tx_bus2
-		     &eth1m0_rx_bus2
-		     &eth1m0_rgmii_clk
-		     &eth1m0_rgmii_bus>;
-
-	tx_delay = <0x1a>;
-
-	phy-handle = <&rgmii_phy1>;
-	status = "okay";
-};
-
-&mdio1 {
-	rgmii_phy1: ethernet-phy@0 {
-		compatible = "ethernet-phy-ieee802.3-c22";
-		realtek,clkout-disable;
-		reg = <0x0>;
+/* VSYS_3V3 for the PCA9535, no consumer — hold it high */
+&gpio2 {
+	vsys-3v3-exp-en {
+		gpio-hog;
+		gpios = <RK_PA7 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "VSYS_3V3_EXP_EN";
 	};
-};
-
-/* TF card. */
-&sdmmc {
-	status = "okay";
-};
-
-&sdmmc_pwr {
-	gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&sdmmc_pwr_en>;
-	status = "okay";
-};
-
-/* SPI NOR carries the bootloader; the whole chip is one MTD device. */
-&sfc0 {
-	status = "okay";
-};
-
-&spi_flash {
-	status = "okay";
-};
-
-/* WiFi. */
-&sdio {
-	max-frequency = <100000000>;
-};
-
-&vp1 {
-	assigned-clocks = <&cru DCLK_VP1_SRC>;
-	assigned-clock-parents = <&cru PLL_VPLL>;
-	rockchip,plane-mask = <(1 << ROCKCHIP_VOP2_CLUSTER1 | 1 << ROCKCHIP_VOP2_ESMART1)>;
-	rockchip,primary-plane = <ROCKCHIP_VOP2_ESMART1>;
-	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER1>;
-	status = "okay";
-};
-
-&sai1 {
-	rockchip,sai-rx-route = <0 1 2 3>;
- 	rockchip,sai-tx-route = <2 1 0 3>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&sai1m0_lrck
-		     &sai1m0_sclk
-		     &sai1m0_sdi0
-		     &sai1m0_sdo2>;
-	status = "okay";
-};
-
-&es8311_sound {
-	io-channels = <&saradc 3>;
-	io-channel-names = "adc-detect";
-	poll-interval = <100>;
-	hp-det-gpio = <&gpio2 RK_PB7 GPIO_ACTIVE_HIGH>;
-	hp-con-gpio = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
-	pinctrl-0 = <&hp_det &hp_con>;
-	status = "okay";
 };
 
 &hdmi {
@@ -291,17 +211,6 @@
 	enable-gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
 	ddc-i2c-scl-high-time-ns = <4812>;
 	ddc-i2c-scl-low-time-ns = <5000>;
-	status = "okay";
-};
-
-&usbdp_phy {
-	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
-	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
-};
-
-/* USB2/USB3 OTG1. */
-&u2phy1_otg {
-	phy-supply = <&vcc5v0_usb30_host>;
 	status = "okay";
 };
 
@@ -318,20 +227,27 @@
 		interrupt-controller;
 		#interrupt-cells = <2>;
 		gpio-line-names =
-		"MIPI_DPHY_CSI0_IO1"	,"USB_USB30_PWREN_H",
-		"USB_HOST_PWREN_H"	,"BRD_ID_WP",
-		"LTE_RESET"	,"P05",
-		"P06"	,"LoRaWan_sx1262_CS",
-		"USER_LED_R"	,"USER_LED_B",
-		"USER_LED_G"	,"P13",
-		"P14"	,"P15",
-		"P16"	,"P17";
+			"MIPI_DPHY_CSI0_IO1", "USB_USB30_PWREN_H",
+			"USB_HOST_PWREN_H",   "BRD_ID_WP",
+			"LTE_RESET",          "P05",
+			"P06",                "LoRaWan_sx1262_CS",
+			"USER_LED_R",         "USER_LED_B",
+			"USER_LED_G",         "P13",
+			"P14",                "P15",
+			"P16",                "P17";
 
 		gpio-line-offsets = <0>, <1>, <2>, <3>, <4>, <5>, <6>, <7>,
 			<8>, <9>, <10>, <11>, <12>, <13>, <14>, <15>;
+
+		/* USB_HOST_PWREN_H: no consumer, just hold it high */
+		usb-host-pwren {
+			gpio-hog;
+			gpios = <2 GPIO_ACTIVE_HIGH>;
+			output-high;
+		};
 	};
 
-	eeprom:	eeprom@57 {
+	eeprom: eeprom@57 {
 		compatible = "atmel,24c256";
 		reg = <0x57>;
 		pagesize = <16>;
@@ -345,36 +261,20 @@
 		interrupts = <RK_PA5 IRQ_TYPE_EDGE_FALLING>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&pcf8563_int>;
-		#clock-cells = <0>;
-		clock-frequency = <32768>;
-		clock-output-names = "xin32k";
 		status = "okay";
 	};
 
-	/* SoM audio codec; shared body in rk3576-recomputer-i2c-devs.dtsi */
+	/* Audio codec; body in rk3576-recomputer-i2c-devs.dtsi */
 	es8311: es8311@18 {
 	};
 
-	/* TypeC0 CC controller: AW35615/HUSB311, fusb302 compatible;
-	 * shared body in rk3576-recomputer-i2c-devs.dtsi */
+	/* TypeC0 CC controller; body in rk3576-recomputer-i2c-devs.dtsi */
 	usbc0: fusb302@22 {
 	};
-
 };
 
 /* Fills the usbc0 and es8311 stubs above. */
 #include "rk3576-recomputer-i2c-devs.dtsi"
-
-&spi3 {
-	pinctrl-0 = <&spi3m1_csn1 &spi3m1_pins>;
-
-	status = "okay";
-	spidev@1 {
-		compatible = "spidev";
-		reg = <1>;
-		status = "okay";
-	};
-};
 
 &pcie0 {
 	reset-gpios = <&gpio2 RK_PB1 GPIO_ACTIVE_HIGH>;
@@ -383,38 +283,54 @@
 	status = "okay";
 };
 
+/* ES8311 audio bus */
+&sai1 {
+	rockchip,sai-rx-route = <0 1 2 3>;
+	rockchip,sai-tx-route = <2 1 0 3>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sai1m0_lrck
+		     &sai1m0_sclk
+		     &sai1m0_sdi0
+		     &sai1m0_sdo2>;
+	status = "okay";
+};
+
+/* TF card */
+&sdmmc {
+	status = "okay";
+};
+
+/* SPI NOR carries the bootloader; the whole chip is one MTD device. */
+&sfc0 {
+	status = "okay";
+};
+
+&spi3 {
+	pinctrl-0 = <&spi3m1_csn1 &spi3m1_pins>;
+	status = "okay";
+	spidev@1 {
+		compatible = "spidev";
+		reg = <1>;
+		status = "okay";
+	};
+};
+
+&usbdp_phy {
+	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
+	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
+};
+
+/* USB2/USB3 OTG1 */
+&u2phy1_otg {
+	phy-supply = <&vcc5v0_usb30_host>;
+	status = "okay";
+};
+
+/* Pinctrl & GPIO */
 &pinctrl {
-	gpio-exp {
-		vsys_3v3_exp_en: vsys-3v3-exp-en {
-			rockchip,pins = <2 RK_PA7 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
-
-	wifi {
-		wifi_host_wake_irq: wifi-host-wake-irq {
-			rockchip,pins = <0 RK_PB0 RK_FUNC_GPIO &pcfg_pull_down>;
-		};
-
-		wifi_poweren_gpio: wifi-poweren-gpio {
-			rockchip,pins = <1 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
-
-	wireless-bluetooth {
-		uart4_gpios: uart4-gpios {
-			rockchip,pins = <1 RK_PC2 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
-
 	fan {
 		fan_tach: fan-tach {
 			rockchip,pins = <3 RK_PC5 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	sdmmc {
-		sdmmc_pwr_en: sdmmc-pwr-en {
-			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
 
@@ -424,16 +340,6 @@
 		};
 		hp_con: hp-con {
 			rockchip,pins = <2 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	usb {
-		/* Type-C0 */
-		aw35615_int: aw35615-int {
-			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-		vcc5v0_otg_en: vcc5v0-otg-en {
-			rockchip,pins = <2 RK_PB6 RK_FUNC_GPIO &pcfg_pull_up>;
 		};
 	};
 
@@ -448,14 +354,17 @@
 			rockchip,pins = <0 RK_PB5 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
-};
 
-&gpio0 {
-	usb_hub_reset_hog: usb-hub-reset-hog {
-		gpio-hog;
-		gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "usb_hub_reset";
+	sdmmc {
+		sdmmc_pwr_en: sdmmc-pwr-en {
+			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	usb {
+		vcc5v0_otg_en: vcc5v0-otg-en {
+			rockchip,pins = <2 RK_PB6 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
 	};
 };
 
@@ -515,7 +424,7 @@
 		/* GPIO2_B0-B3 */
 		"", "", "", "",
 		/* GPIO2_B4-B7 */
-		"", "", "PIN_16", "PIN_18",
+		"", "", "", "",
 
 		/* GPIO2_C0-C3 */
 		"PIN_13", "", "", "",
@@ -566,7 +475,7 @@
 		/* GPIO4_C0-C3 */
 		"", "", "", "",
 		/* GPIO4_C4-C7 */
-		"", "", "PIN_28", "PIN_27",
+		"", "", "", "PIN_27",
 
 		/* GPIO4_D0-D3 */
 		"", "", "", "",

@@ -97,6 +97,44 @@
 		status = "disabled";
 	};
 
+	/* WIFI_REG_ON_H (SDIO_RESET_L_WL_REG_ON / PDN on some modules) */
+	sdio_pwrseq: sdio-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_poweren_gpio>;
+		post-power-on-delay-ms = <200>;
+		reset-gpios = <&gpio1 RK_PC6 GPIO_ACTIVE_LOW>;
+	};
+
+	/* Dummy clock: xin32k actually comes from SoC clk1_32k_out (GPIO1_D5) */
+	wifi_32k: wifi-32k {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <32768>;
+	};
+
+	wireless_wlan: wireless-wlan {
+		compatible = "wlan-platdata";
+		wifi_chip_type = "fcs960k";
+		clocks = <&wifi_32k>;
+		clock-names = "ext_clock";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_host_wake_irq &clk1_32k_pins>;
+		WIFI,host_wake_irq = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
+	};
+
+	wireless_bluetooth: wireless-bluetooth {
+		compatible = "bluetooth-platdata";
+		uart_rts_gpios = <&gpio1 RK_PC2 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default", "rts_gpio";
+		pinctrl-0 = <&uart4m1_rtsn>;
+		pinctrl-1 = <&uart4_gpios>;
+		BT,reset_gpio    = <&gpio1 RK_PC7 GPIO_ACTIVE_HIGH>;
+		BT,wake_gpio     = <&gpio1 RK_PD4 GPIO_ACTIVE_HIGH>;
+		BT,wake_host_irq = <&gpio0 RK_PB1 GPIO_ACTIVE_HIGH>;
+		status = "okay";
+	};
+
 	/* Sound cards. */
 	es8311_sound: es8311-sound {
 		compatible = "rockchip,multicodecs-card";
@@ -143,24 +181,14 @@
 	};
 };
 
-/* Debug console. */
+/* Debug console */
 &uart4 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&uart4m1_xfer &uart4m1_ctsn>;
 	status = "okay";
 };
 
-/* SARADC and thermal. */
-&saradc {
-	vref-supply = <&vcca_1v8_s0>;
-	status = "okay";
-};
-
-&tsadc {
-	status = "okay";
-};
-
-/* Ethernet. */
+/* Ethernet */
 &gmac0 {
 	/* rgmii-rxid: no SoC-side rx delay */
 	phy-mode = "rgmii-rxid";
@@ -183,7 +211,7 @@
 	status = "disabled";
 };
 
-/* TF card. */
+/* TF card */
 &sdmmc {
 	max-frequency = <100000000>;
 	pinctrl-names = "default";
@@ -200,7 +228,20 @@
 	status = "disabled";
 };
 
-/* SPI NOR on eMMC-shared pads; a stuffing option. */
+/* eMMC on pads shared with the SPI NOR stuffing option */
+&sdhci {
+	bus-width = <8>;
+	no-sdio;
+	no-sd;
+	non-removable;
+	max-frequency = <200000000>;
+	mmc-hs400-1_8v;
+	mmc-hs400-enhanced-strobe;
+	full-pwr-cycle-in-suspend;
+	status = "disabled";
+};
+
+/* SPI NOR on the eMMC-shared pads */
 &sfc0 {
 	max-freq = <50000000>;
 	#address-cells = <1>;
@@ -217,26 +258,14 @@
 		spi-max-frequency = <50000000>;
 		spi-tx-bus-width = <1>;
 		spi-rx-bus-width = <4>;
-		status = "disabled";
+		/* gated by sfc0: eMMC boards never probe it */
+		status = "okay";
 	};
 };
 
-/* Storage SKU option, mirrors sfc0. */
-&sdhci {
-	bus-width = <8>;
-	no-sdio;
-	no-sd;
-	non-removable;
-	max-frequency = <200000000>;
-	mmc-hs400-1_8v;
-	mmc-hs400-enhanced-strobe;
-	full-pwr-cycle-in-suspend;
-	status = "disabled";
-};
-
-/* WiFi SDIO. */
+/* WiFi SDIO */
 &sdio {
-	/* max-frequency is WiFi-module dependent, stays board-side */
+	max-frequency = <200000000>;
 	no-sd;
 	no-mmc;
 	bus-width = <4>;
@@ -253,7 +282,35 @@
 	status = "okay";
 };
 
-/* Display: VOP planes and port map. */
+&pinctrl {
+	wifi {
+		wifi_host_wake_irq: wifi-host-wake-irq {
+			rockchip,pins = <0 RK_PB0 RK_FUNC_GPIO &pcfg_pull_down>;
+		};
+
+		wifi_poweren_gpio: wifi-poweren-gpio {
+			rockchip,pins = <1 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	wireless-bluetooth {
+		uart4_gpios: uart4-gpios {
+			rockchip,pins = <1 RK_PC2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+/* SARADC and thermal */
+&saradc {
+	vref-supply = <&vcca_1v8_s0>;
+	status = "okay";
+};
+
+&tsadc {
+	status = "okay";
+};
+
+/* Display: VOP planes and port map */
 &vdpp {
 	status = "okay";
 };
@@ -273,6 +330,14 @@
 	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER0>;
 };
 
+&vp1 {
+	assigned-clocks = <&cru DCLK_VP1_SRC>;
+	assigned-clock-parents = <&cru PLL_VPLL>;
+	rockchip,plane-mask = <(1 << ROCKCHIP_VOP2_CLUSTER1 | 1 << ROCKCHIP_VOP2_ESMART1)>;
+	rockchip,primary-plane = <ROCKCHIP_VOP2_ESMART1>;
+	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER1>;
+};
+
 &vp2 {
 	assigned-clocks = <&cru DCLK_VP2_SRC>;
 	assigned-clock-parents = <&cru PLL_VPLL>;
@@ -281,7 +346,7 @@
 	cursor-win-id = <ROCKCHIP_VOP2_ESMART3>;
 };
 
-/* DP alt-mode endpoints and sound. */
+/* DP alt-mode endpoints and sound */
 &dp {
 	status = "okay";
 };
@@ -315,7 +380,7 @@
 	status = "okay";
 };
 
-/* HDMI port map, TX PHY and sound. */
+/* HDMI port map, TX PHY and sound */
 &hdmi_in_vp0 {
 	status = "okay";
 };
@@ -354,7 +419,7 @@
 	clock-names = "hdmi0_phy_pll";
 };
 
-/* Type-C0 USB3/DP PHY chain. */
+/* Type-C0 USB3/DP PHY chain */
 &u2phy0 {
 	status = "okay";
 };
@@ -404,7 +469,7 @@
 	};
 };
 
-/* USB3 host. */
+/* USB3 host */
 &u2phy1 {
 	status = "okay";
 };
@@ -418,11 +483,12 @@
 	status = "okay";
 };
 
-/* Compute and codec IPs. */
+/* Compute and codec IPs */
 &crypto {
 	status = "okay";
 };
 
+/* Keep the GPU rail on: a late panfrost attach on a dropped rail panics. */
 &vdd_gpu_s0 {
 	regulator-always-on;
 };
@@ -509,7 +575,7 @@
 	status = "okay";
 };
 
-/* CPU core supplies. */
+/* CPU core supplies */
 &cpu_l0 {
 	cpu-supply = <&vdd_cpu_lit_s0>;
 };
@@ -518,7 +584,7 @@
 	cpu-supply = <&vdd_cpu_big_s0>;
 };
 
-/* Suspend config and rails held on in mem. */
+/* Suspend config and rails held on in mem */
 &rockchip_suspend {
 	rockchip,sleep-debug-en = <1>;
 	rockchip,sleep-io-ret-config = <(0 | RKPM_VCCIO3_RET_EN)>;

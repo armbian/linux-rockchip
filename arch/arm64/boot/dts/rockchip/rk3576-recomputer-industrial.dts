@@ -35,8 +35,6 @@
 	model = "Seeed Studio reComputer RK3576 Industrial";
 	compatible = "seeed,recomputer-rk3576-industrial", "rockchip,rk3576";
 
-	/* Drop rk3576-linux.dtsi's baked-in bootargs (earlycon + console=ttyFIQ0);
-	 * the real bootargs come from the bootscript. */
 	/delete-node/ chosen;
 
 	/* USR_LED_R/G/B, STATE_LED (J12 header) */
@@ -64,6 +62,23 @@
 		};
 	};
 
+	/* nRPIBOOT DIP: the boot ROM handles maskrom select; exposed as a key */
+	adc-keys {
+		compatible = "adc-keys";
+		io-channels = <&saradc 0>;
+		io-channel-names = "buttons";
+		keyup-threshold-microvolt = <1800000>;
+
+		status = "okay";
+		boot-mode-switch {
+			linux,code = <KEY_SETUP>;
+			label = "boot mode";
+			/* 5V through 2x100R, clamped to 1V8:
+			 * normal ~1614mV, maskrom ~15mV, threshold at midpoint */
+			press-threshold-microvolt = <800000>;
+		};
+	};
+
 	/* CAN 120R termination switch (GPIO2_A6), on at boot. */
 	can_120r: can-120r {
 		compatible = "regulator-fixed";
@@ -72,7 +87,7 @@
 		regulator-max-microvolt = <3300000>;
 		regulator-boot-on;
 		enable-active-high;
-		gpio = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
+		gpios = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
 	};
 
 	/* Userspace on/off: /sys/devices/platform/can120r-ctrl/state */
@@ -89,7 +104,7 @@
 		regulator-max-microvolt = <5000000>;
 		regulator-boot-on;
 		enable-active-high;
-		gpio = <&gpio2 RK_PA4 GPIO_ACTIVE_HIGH>;
+		gpios = <&gpio2 RK_PA4 GPIO_ACTIVE_HIGH>;
 	};
 
 	/* Userspace on/off: /sys/devices/platform/iso5v-ctrl/state */
@@ -100,55 +115,37 @@
 
 	/* Passive buzzer via 2N7002 on pwm2_ch7_m2 (GPIO2_D7); EV_SND
 	 * input, drive with `beep -e /dev/input/eventX -f 2730 -l 200`. */
-	buzzer: pwm-beeper {
+	pwm-beeper {
 		compatible = "pwm-beeper";
 		pwms = <&pwm2_8ch_7 0 5000 0>;
 		status = "okay";
 	};
-
-	/* Boot-mode DIP (nRPIBOOT): SARADC0 divider selects maskrom boot
-	 * (boot ROM handles it); exposed as a key for userspace. */
-	boot-keys {
-		compatible = "adc-keys";
-		io-channels = <&saradc 0>;
-		io-channel-names = "buttons";
-		keyup-threshold-microvolt = <1800000>;
-
-		status = "okay";
-		boot-mode-switch {
-			linux,code = <KEY_SETUP>;
-			label = "boot mode";
-			/* 5V through 2x100R, clamped to 1V8. Measured 2026-08-21:
-			 * normal ~1614mV, maskrom ~15mV; threshold at midpoint. */
-			press-threshold-microvolt = <800000>;
-		};
-	};
-
 };
 
-/* Type-C0 VBUS 5V, TYPEC5V_PWREN_H */
+/* Nodes live in common.dtsi */
 &vcc5v0_otg {
-	gpio = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
+	gpios = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&vcc5v0_otg_en>;
 };
 
-/* Debug console: CH343P USB-UART on Type-C1, UART0_M0; the
- * fiq-debugger owns serial-id 0, so &uart0 must stay disabled. */
 &es8311_sound {
-	/* HP_DET_L = GPIO4_A6, HP_CTL_H = GPIO4_A4 */
+	/* hp-det is active high: jack unplugged reads low, plugged high */
 	hp-det-gpio = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
 	hp-con-gpio = <&gpio4 RK_PA4 GPIO_ACTIVE_HIGH>;
 	pinctrl-0 = <&hp_det &hp_con>;
 	status = "okay";
 };
 
-/*
- * GMAC1: Maxio MAE0621A, RGMII M0, PHY 0x0, reset GPIO2_B4. The
- * strap leaves the PHY delays off, so phy-mode "rgmii" with both
- * delays from the MAC. Measured: tx 0x1a drops frames, tx 0x0a
- * passes with margin; rx 0x1a calibrated.
- */
+/* TPT71044 isolated transceiver, CAN-FD capable */
+&can1 {
+	compatible = "rockchip,rk3576-canfd";
+	pinctrl-names = "default";
+	pinctrl-0 = <&can1m2_pins>;
+	status = "okay";
+};
+
+/* Ethernet */
 &gmac1 {
 	phy-mode = "rgmii";
 	clock_in_out = "output";
@@ -172,7 +169,7 @@
 };
 
 &mdio1 {
-	rgmii_phy1: phy@0 {
+	rgmii_phy1: ethernet-phy@0 {
 		compatible = "ethernet-phy-ieee802.3-c22";
 		reg = <0x0>;
 		/* No dedicated binding: the generic C22 driver binds; LEDs
@@ -180,45 +177,31 @@
 	};
 };
 
-/* WQ9201S SDIO: 100 MHz (200 MHz was marginal on this module) */
-&sdio {
-	max-frequency = <100000000>;
+&gpio0 {
+	/* USB5744 hub reset, UPR (GPIO0_C3) */
+	usb-hub-reset-hog {
+		gpio-hog;
+		gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "usb_hub_reset";
+	};
+
+	/* CH344 (USB to 4x UART, RS485x2/RS232) reset, GPIO0_B5 */
+	ch344-reset-hog {
+		gpio-hog;
+		gpios = <RK_PB5 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "ch344_reset";
+	};
 };
 
-/* USB3 OTG0 with 4-lane DP alt-mode on Type-C0. */
-&vp1 {
-	status = "okay";
-};
-
-/*
- * HDMI DDC: without the falling-edge delay, EDID reads fail
- * intermittently on this board (all upstream RK3576 dts use 360 ns).
- */
+/* DDC SDA falling delay: EDID reads fail intermittently without it */
 &hdmi {
 	ddc-i2c-scl-high-time-ns = <5000>;
 	rockchip,sda-falling-delay-ns = <360>;
 };
 
-/* BT PCM/I2S is not wired for this module; BT runs over UART (ttyS4) */
-&sai2 {
-	status = "disabled";
-};
-
-/* Buzzer PWM (see pwm-beeper above) */
-&pwm2_8ch_7 {
-	pinctrl-names = "active";
-	pinctrl-0 = <&pwm2m2_ch7>;
-	status = "okay";
-};
-
-/* 4-lane DP alt-mode on Type-C0 (devkits keep the 2-lane default) */
-&usbdp_phy {
-	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
-	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
-	rockchip,dp-lane-mux = <0 1 2 3>;
-};
-
-/* I2C0_M1: carrier codec + Type-C CC controller. */
+/* I2C0_M1: carrier codec + Type-C CC controller */
 &i2c0 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c0m1_xfer>;
@@ -228,8 +211,7 @@
 	es8311: es8311@18 {
 	};
 
-	/* TypeC0 CC controller: AW35615/HUSB311, fusb302 compatible;
-	 * shared body in rk3576-recomputer-i2c-devs.dtsi */
+	/* TypeC0 CC controller; body in rk3576-recomputer-i2c-devs.dtsi */
 	usbc0: fusb302@22 {
 	};
 };
@@ -237,7 +219,7 @@
 /* Fills the usbc0 and es8311 stubs above. */
 #include "rk3576-recomputer-i2c-devs.dtsi"
 
-/* I2C3_M1: Mini PCIe SIM switch, module ID, watchdog */
+/* I2C3_M1: Mini PCIe hardware watchdog */
 &i2c3 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c3m1_xfer>;
@@ -248,7 +230,7 @@
 	 * PCF8563T hardware watchdog. Same 7-bit address as the SoM
 	 * PCF85063, but on a different bus; that one stays rtc0.
 	 */
-	pcf8563_wdt: rtc@51 {
+	rtc@51 {
 		compatible = "nxp,pcf8563";
 		reg = <0x51>;
 		/* INT wired to the reset circuit: expose countdown timer
@@ -258,31 +240,6 @@
 	};
 };
 
-/* SPI3_M0: LoRa SX1261 on Mini PCIe; no in-tree SX126x driver,
- * exposed as spidev for now. */
-&spi3 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&spi3m0_pins &spi3m0_csn0>;
-
-	status = "okay";
-	spidev@0 {
-		compatible = "spidev";
-		reg = <0>;
-		spi-max-frequency = <5000000>;
-		status = "okay";
-	};
-
-};
-
-/* CAN1: TPT71044 isolated transceiver, GPIO4_B4/B5 (M2); the
- * CAN-FD capable "rockchip,rk3576-canfd" variant. */
-&can1 {
-	compatible = "rockchip,rk3576-canfd";
-	pinctrl-names = "default";
-	pinctrl-0 = <&can1m2_pins>;
-	status = "okay";
-};
-
 /* PCIe0: M.2 Key-M NVMe, PERST GPIO2_B1 */
 &pcie0 {
 	reset-gpios = <&gpio2 RK_PB1 GPIO_ACTIVE_HIGH>;
@@ -290,26 +247,35 @@
 	status = "okay";
 };
 
-/*
- * SoM-level overrides against rk3576-recomputer-som.dtsi: the WiFi/BT
- * combo is an FCS960KAAMD module with WQ9201S silicon (the "wl6201s"
- * in the SoM dtsi predates the identification).
- */
-/* WQ9201S: chip type + external 32.768 kHz clock from the on-module PCF85063 */
-&wireless_wlan {
-	wifi_chip_type = "fcs960k";
-	clocks = <&pcf85063>;
-	clock-names = "ext_clock";
+/* Buzzer PWM (see pwm-beeper above) */
+&pwm2_8ch_7 {
+	pinctrl-names = "active";
+	pinctrl-0 = <&pwm2m2_ch7>;
+	status = "okay";
 };
 
-/* PCF85063A: export xin32k to the WiFi module instead of quartz load */
-&pcf85063 {
-	/delete-property/ quartz-load-femtofarads;
-	#clock-cells = <0>;
-	clock-frequency = <32768>;
-	clock-output-names = "xin32k";
+/* SPI3_M0: LoRa SX1261 on Mini PCIe; no in-tree SX126x driver,
+ * exposed as spidev for now. */
+&spi3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi3m0_pins &spi3m0_csn0>;
+	status = "okay";
+
+	spidev@0 {
+		compatible = "spidev";
+		reg = <0>;
+		spi-max-frequency = <5000000>;
+		status = "okay";
+	};
 };
 
+&usbdp_phy {
+	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
+	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
+	rockchip,dp-lane-mux = <0 1 2 3>;
+};
+
+/* Pinctrl & GPIO */
 &pinctrl {
 	headphone {
 		hp_det: hp-det {
@@ -321,31 +287,9 @@
 	};
 
 	usb {
-		/* AW35615 INT */
-		aw35615_int: aw35615-int {
-			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
 		vcc5v0_otg_en: vcc5v0-otg-en {
 			rockchip,pins = <4 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
-	};
-};
-
-&gpio0 {
-	/* USB5744 hub reset, UPR (GPIO0_C3) */
-	usb_hub_reset_hog: usb-hub-reset-hog {
-		gpio-hog;
-		gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "usb_hub_reset";
-	};
-
-	/* CH344 (USB to 4x UART, RS485x2/RS232) reset, GPIO0_B5 */
-	ch344_reset_hog: ch344-reset-hog {
-		gpio-hog;
-		gpios = <RK_PB5 GPIO_ACTIVE_HIGH>;
-		output-high;
-		line-name = "ch344_reset";
 	};
 };
 
@@ -393,4 +337,27 @@
 		"GMAC1_TXCTL", "GMAC1_RXD0", "GMAC1_RXD1", "GMAC1_RXCTL",
 		/* GPIO2_D4-D7 */
 		"GMAC1_MDC", "GMAC1_MDIO", "SX1261_BUSY", "BUZZER_EN";
+};
+
+&gpio4 {
+	gpio-line-names =
+		/* GPIO4_A0-A3 */
+		"", "", "", "",
+		/* GPIO4_A4-A7 */
+		"HP_CTL_H", "", "HP_DET", "",
+
+		/* GPIO4_B0-B3 */
+		"", "", "", "",
+		/* GPIO4_B4-B7 */
+		"", "", "", "",
+
+		/* GPIO4_C0-C3 */
+		"", "", "", "",
+		/* GPIO4_C4-C7 */
+		"SBU1_DC", "SBU2_DC", "5V_OTG_EN", "",
+
+		/* GPIO4_D0-D3 */
+		"", "", "", "",
+		/* GPIO4_D4-D7 */
+		"", "", "", "";
 };
