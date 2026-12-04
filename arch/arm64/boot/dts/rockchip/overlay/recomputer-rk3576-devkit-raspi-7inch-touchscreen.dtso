@@ -1,8 +1,7 @@
 /dts-v1/;
 /plugin/;
 
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3576-raspi-7inch-touchscreen.dtsi"
 
 / {
 	metadata {
@@ -11,22 +10,6 @@
 		category = "display";
 		exclusive = "dsi";
 		description = "Official 7-inch touchscreen: DSI panel plus GT911 touch on I2C0.";
-	};
-
-	fragment@0 {
-		target-path = "/";
-
-		__overlay__ {
-			touch_reg: touch_reg {
-				compatible = "regulator-fixed";
-				regulator-name = "touch_reg_1";
-				gpio = <&display_mcu 1 GPIO_ACTIVE_HIGH>;
-				startup-delay-us = <50000>;
-				enable-active-high;
-				regulator-boot-on;
-				regulator-always-on;
-			};
-		};
 	};
 
 	fragment@1 {
@@ -57,87 +40,4 @@
 			};
 		};
 	};
-
-	fragment@2 {
-		target = <&dsi>;
-
-		__overlay__ {
-			status = "okay";
-
-			dsi_panel: dsi_panel@0 {
-				reg = <0>;
-				compatible = "raspberrypi,dsi-7inch";
-				reset-gpio = <&display_mcu 0 GPIO_ACTIVE_LOW>;
-				backlight = <&display_mcu>;
-				rotation = <90>;
-				port {
-					panel_in_dsi: endpoint {
-						remote-endpoint = <&dsi_out_panel>;
-					};
-				};
-			};
-
-			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@1 {
-					reg = <1>;
-					dsi_out_panel: endpoint {
-						remote-endpoint = <&panel_in_dsi>;
-					};
-				};
-			};
-
-		};
-	};
-
-	fragment@3 {
-		target = <&vp2>;
-
-		__overlay__ {
-			status = "okay";
-		};
-	};
-
-	fragment@4 {
-		target = <&dsi_in_vopl>;
-		__overlay__ {
-			status = "disabled";
-		};
-	};
-
-	fragment@5 {
-		target = <&dsi_in_vp2>;
-
-		__overlay__ {
-			status = "okay";
-		};
-	};
-
-	fragment@6 {
-		target = <&dsi_in_vp1>;
-
-		__overlay__ {
-			status = "disabled";
-		};
-	};
-
-	fragment@7 {
-		target = <&dsi_in_vp0>;
-
-		__overlay__ {
-			status = "disabled";
-		};
-	};
-
-	fragment@8 {
-		target = <&route_dsi>;
-
-		__overlay__ {
-			status = "okay";
-			connect = <&vp2_out_dsi>;
-		};
-	};
-
 };
