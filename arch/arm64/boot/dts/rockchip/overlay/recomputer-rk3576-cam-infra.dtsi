@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* Camera media infra (CIF/ISP/VPSS + IOMMUs) shared by the recomputer
+ * rk3576 cam overlays. Owns fragment@11-16; consumers use 0-10. */
+
+/ {
+	fragment@11 {
+		target = <&rkcif>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@12 {
+		target = <&rkcif_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@13 {
+		target = <&rkisp>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@14 {
+		target = <&rkisp_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@15 {
+		target = <&rkvpss>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@16 {
+		target = <&rkvpss_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+};
