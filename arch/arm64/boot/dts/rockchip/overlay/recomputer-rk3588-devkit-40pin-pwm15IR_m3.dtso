@@ -1,16 +1,7 @@
 /dts-v1/;
 /plugin/;
 
-#include <dt-bindings/usb/pd.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pwm/pwm.h>
-#include <dt-bindings/pinctrl/rockchip.h>
-#include <dt-bindings/input/rk-input.h>
-#include <dt-bindings/display/drm_mipi_dsi.h>
-#include <dt-bindings/display/rockchip_vop.h>
-#include <dt-bindings/sensor-dev.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3588-pwm15-m3.dtso"
 
 / {
 	metadata {
@@ -18,14 +9,5 @@
 		compatible = "seeed,recomputer-rk3588-devkit";
 		category = "misc";
 		description = "Routes PWM15 (pwm15m3, IR LED) to the 40-pin header.";
-	};
-
-	fragment@0 {
-		target = <&pwm15>;
-		__overlay__ {
-			status = "okay";
-			pinctrl-names = "active";
-			pinctrl-0 = <&pwm15m3_pins>;
-		};
 	};
 };
