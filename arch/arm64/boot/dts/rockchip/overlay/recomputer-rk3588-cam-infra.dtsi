@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* Camera media infra shared by the recomputer rk3588 cam overlays.
+ * rk3588 has two ISP instances, so only rkcif/rkcif_mmu are common;
+ * consumers own fragment@0-11 and 14-15. */
+
+/ {
+	fragment@12 {
+		target = <&rkcif>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@13 {
+		target = <&rkcif_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+};
