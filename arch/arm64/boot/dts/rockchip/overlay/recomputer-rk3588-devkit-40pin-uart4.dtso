@@ -20,16 +20,13 @@
 		description = "Enables UART4 (uart4m0) on the 40-pin header.";
 	};
 
-
 	fragment@0 {
 		target = <&uart4>;
 		__overlay__ {
 			status = "okay";
 			pinctrl-names = "default";
 			pinctrl-0 = <&uart4m0_xfer>;
-
 		};
 	};
-
 };
 

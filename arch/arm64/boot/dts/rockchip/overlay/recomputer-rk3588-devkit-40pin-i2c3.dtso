@@ -20,15 +20,13 @@
 		description = "Enables I2C3 (i2c3m1) for the 40-pin header.";
 	};
 
-
 	fragment@0 {
 		target = <&i2c3>;
 		__overlay__ {
 			status = "okay";
-            pinctrl-names = "default";
-            pinctrl-0 = <&i2c3m1_xfer>;
+			pinctrl-names = "default";
+			pinctrl-0 = <&i2c3m1_xfer>;
 		};
 	};
-
 };
 
