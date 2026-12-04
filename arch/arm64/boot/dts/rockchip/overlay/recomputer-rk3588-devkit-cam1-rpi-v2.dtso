@@ -1,6 +1,8 @@
 /dts-v1/;
 /plugin/;
 
+#include "recomputer-rk3588-cam-infra.dtsi"
+
 / {
 	metadata {
 		title = "Enable reComputer RK3588 DevKit CAM1 RPi Camera v2";
@@ -67,16 +69,6 @@
 
 	fragment@11 {
 		target = <&rkisp1_vir1>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@12 {
-		target = <&rkcif>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@13 {
-		target = <&rkcif_mmu>;
 		__overlay__ { status = "okay"; };
 	};
 
