@@ -1,6 +1,8 @@
 /dts-v1/;
 /plugin/;
 
+#include "recomputer-rk3576-cam-infra.dtsi"
+
 / {
 	metadata {
 		title = "Enable reComputer RK3576 DevKit CAM1 RPi Camera v2";
@@ -62,36 +64,6 @@
 
 	fragment@10 {
 		target = <&rkisp_vir1>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@11 {
-		target = <&rkcif>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@12 {
-		target = <&rkcif_mmu>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@13 {
-		target = <&rkisp>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@14 {
-		target = <&rkisp_mmu>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@15 {
-		target = <&rkvpss>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@16 {
-		target = <&rkvpss_mmu>;
 		__overlay__ { status = "okay"; };
 	};
 };
