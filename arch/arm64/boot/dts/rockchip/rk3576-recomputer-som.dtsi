@@ -2,7 +2,7 @@
 
 /*
  * reComputer RK3576 SoM (200-pin BTB carrier): RK806S PMIC, LPDDR5, eMMC,
- * WL6201S WiFi/BT, RTL8211F-CG GMAC0 PHY, EEPROM + RTC, HDMI TX.
+ * FCS960K WiFi/BT, RTL8211F-CG GMAC0 PHY, EEPROM + RTC, HDMI TX.
  * Carrier devices belong to the board dts including this file.
  *
  * Copyright (c) 2026 Seeed Studio
@@ -15,38 +15,7 @@
  * lives in som-flash.dtsi, which disables sdhci and enables sfc0.
  */
 
-/ {
-	sdio_pwrseq: sdio-pwrseq {
-		compatible = "mmc-pwrseq-simple";
-		pinctrl-names = "default";
-		pinctrl-0 = <&wifi_poweren_gpio>;
-
-		/* WIFI_REG_ON_H, active low reset (PDN) */
-		post-power-on-delay-ms = <200>;
-		reset-gpios = <&gpio1 RK_PC6 GPIO_ACTIVE_LOW>;
-	};
-
-	wireless_wlan: wireless-wlan {
-		compatible = "wlan-platdata";
-		wifi_chip_type = "wl6201s";
-		pinctrl-names = "default";
-		pinctrl-0 = <&wifi_host_wake_irq>;
-		WIFI,host_wake_irq = <&gpio0 RK_PB0 GPIO_ACTIVE_HIGH>;
-	};
-
-	wireless_bluetooth: wireless-bluetooth {
-		compatible = "bluetooth-platdata";
-		uart_rts_gpios = <&gpio1 RK_PC2 GPIO_ACTIVE_LOW>;
-		pinctrl-names = "default", "rts_gpio";
-		pinctrl-0 = <&uart4m1_rtsn>;
-		pinctrl-1 = <&uart4_gpios>;
-		BT,reset_gpio    = <&gpio1 RK_PC7 GPIO_ACTIVE_HIGH>;
-		BT,wake_gpio     = <&gpio1 RK_PD4 GPIO_ACTIVE_HIGH>;
-		BT,wake_host_irq = <&gpio0 RK_PB1 GPIO_ACTIVE_HIGH>;
-		status = "okay";
-	};
-};
-
+/* Ethernet */
 &gmac0 {
 	/* RTL8211F-CG RGMII, 25 MHz crystal on module */
 	snps,reset-gpio = <&gpio2 RK_PB3 GPIO_ACTIVE_LOW>;
@@ -64,61 +33,16 @@
 	};
 };
 
-/* WiFi (WL6201S) */
-&sdio {
-	max-frequency = <200000000>;
-};
-
-/* U36 eMMC (32/64/128GB, 8-bit HS400), R591-R596 DNP */
-&sdhci {
-	status = "okay";
-};
-
-/* Keep the GPU rail on: a late panfrost attach on a dropped rail panics. */
-&vp1 {
-	assigned-clocks = <&cru DCLK_VP1_SRC>;
-	assigned-clock-parents = <&cru PLL_VPLL>;
-	rockchip,plane-mask = <(1 << ROCKCHIP_VOP2_CLUSTER1 | 1 << ROCKCHIP_VOP2_ESMART1)>;
-	rockchip,primary-plane = <ROCKCHIP_VOP2_ESMART1>;
-	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER1>;
-};
-
 /* HDMI TX on module, Type-A connector on carrier */
 &hdmi {
 	cec-enable;
-
-	/* HDMI_TX_ON_H */
 	enable-gpios = <&gpio2 RK_PB0 GPIO_ACTIVE_HIGH>;
 	ddc-i2c-scl-high-time-ns = <4812>;
 	ddc-i2c-scl-low-time-ns = <5000>;
 	status = "okay";
 };
 
-&sai1 {
-	rockchip,sai-rx-route = <0 1 2 3>;
-	rockchip,sai-tx-route = <0 1 2 3>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&sai1m0_lrck
-		     &sai1m0_sclk
-		     &sai1m0_sdi0
-		     &sai1m0_sdo0>;
-	status = "okay";
-};
-
-/* BT PCM/I2S. */
-&sai2 {
-	rockchip,sai-rx-route = <0 1 2 3>;
-	rockchip,sai-tx-route = <0 1 2 3>;
-	status = "okay";
-};
-
-/* USB2/USB3 OTG1: host, carrier may attach a hub (USB5744) */
-&u2phy1_otg {
-	phy-supply = <&vcc_3v3_s0>;
-	status = "okay";
-};
-
-/* RTC backup VBAT_RTC from carrier super-capacitor. */
+/* Module EEPROM + RTC */
 &i2c2 {
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c2m0_xfer>;
@@ -144,23 +68,38 @@
 	};
 };
 
+/* ES8311 audio bus */
+&sai1 {
+	rockchip,sai-rx-route = <0 1 2 3>;
+	rockchip,sai-tx-route = <0 1 2 3>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sai1m0_lrck
+		     &sai1m0_sclk
+		     &sai1m0_sdi0
+		     &sai1m0_sdo0>;
+	status = "okay";
+};
+
+/* BT PCM/I2S */
+&sai2 {
+	rockchip,sai-rx-route = <0 1 2 3>;
+	rockchip,sai-tx-route = <0 1 2 3>;
+	status = "okay";
+};
+
+/* eMMC */
+&sdhci {
+	status = "okay";
+};
+
+/* USB2/USB3 OTG1 as host; carrier may attach a USB5744 hub */
+&u2phy1_otg {
+	phy-supply = <&vcc_3v3_s0>;
+	status = "okay";
+};
+
+/* Pinctrl */
 &pinctrl {
-	wifi {
-		wifi_host_wake_irq: wifi-host-wake-irq {
-			rockchip,pins = <0 RK_PB0 RK_FUNC_GPIO &pcfg_pull_down>;
-		};
-
-		wifi_poweren_gpio: wifi-poweren-gpio {
-			rockchip,pins = <1 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
-
-	wireless-bluetooth {
-		uart4_gpios: uart4-gpios {
-			rockchip,pins = <1 RK_PC2 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
-
 	rtc {
 		rtc_int: rtc-int {
 			rockchip,pins = <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_up>;

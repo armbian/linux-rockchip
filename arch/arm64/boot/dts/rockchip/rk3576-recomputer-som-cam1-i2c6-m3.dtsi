@@ -23,7 +23,7 @@
 
 	cam1_rst: cam1-rst {
 		compatible = "regulator-fixed";
-		regulator-name = "cam1_pwr";
+		regulator-name = "cam1_rst";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
 		regulator-always-on;

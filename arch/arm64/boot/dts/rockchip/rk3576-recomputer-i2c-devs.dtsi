@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Shared bodies of the family's identical i2c devices; boards stub
- * each device on their own i2c bus and include this after the stubs.
+ * Shared bodies of the family's identical i2c devices: es8311 codec
+ * and the Type-C0 CC controller. Boards stub each device on their own
+ * bus and include this after the stubs.
  */
 
 #include <dt-bindings/interrupt-controller/irq.h>
@@ -25,6 +26,7 @@
 	pinctrl-0 = <&sai1m0_mclk>;
 };
 
+/* AW35615/HUSB311 silicon, driven by the fusb302 driver */
 &usbc0 {
 	compatible = "fcs,fusb302";
 	reg = <0x22>;
@@ -87,6 +89,14 @@
 					remote-endpoint = <&usbdp_phy_dp_altmode_mux>;
 				};
 			};
+		};
+	};
+};
+
+&pinctrl {
+	usb {
+		aw35615_int: aw35615-int {
+			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
 		};
 	};
 };
