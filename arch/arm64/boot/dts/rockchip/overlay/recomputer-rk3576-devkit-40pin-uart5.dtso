@@ -1,16 +1,7 @@
 /dts-v1/;
 /plugin/;
 
-#include <dt-bindings/usb/pd.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pwm/pwm.h>
-#include <dt-bindings/pinctrl/rockchip.h>
-#include <dt-bindings/input/rk-input.h>
-#include <dt-bindings/display/drm_mipi_dsi.h>
-#include <dt-bindings/display/rockchip_vop.h>
-#include <dt-bindings/sensor-dev.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3576-uart5-m0.dtso"
 
 / {
 	metadata {
@@ -21,21 +12,11 @@
 		description = "Enables UART5 on the SPI3 pins; SPI3 is disabled by this overlay.";
 	};
 
-
-	fragment@0 {
+	/* 40-pin SPI3 pins double as UART5; stop the spidev bus before muxing. */
+	fragment@1 {
 		target = <&spi3>;
 		__overlay__ {
-            status = "disabled";
-		};
-	};
-
-	fragment@1 {
-		target = <&uart5>;
-
-		__overlay__ {
-            status = "okay";
-            pinctrl-names = "default";
+			status = "disabled";
 		};
 	};
 };
-

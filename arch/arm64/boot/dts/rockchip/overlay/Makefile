@@ -148,6 +148,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3576-can0-m2.dtbo \
 	rk3576-can1-m1.dtbo \
 	rk3576-can1-m2.dtbo \
+	rk3576-can1-m3.dtbo \
 	rk3576-i2c0-m1.dtbo \
 	rk3576-i2c1-m0.dtbo \
 	rk3576-i2c2-m0.dtbo \
@@ -172,6 +173,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3576-pwm2-ch1-m2.dtbo \
 	rk3576-pwm2-ch2-m1.dtbo \
 	rk3576-pwm2-ch3-m1.dtbo \
+	rk3576-pwm2-ch6-m0.dtbo \
 	rk3576-pwm2-ch6-m2.dtbo \
 	rk3576-pwm2-ch7-m2.dtbo \
 	rk3576-raspi-7inch-touchscreen-i2c6-m3.dtbo \
@@ -181,6 +183,8 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3576-uart2-m1.dtbo \
 	rk3576-uart2-m2.dtbo \
 	rk3576-uart3-m0.dtbo \
+	rk3576-uart3-m1.dtbo \
+	rk3576-uart5-m0.dtbo \
 	rk3576-uart6-m0.dtbo \
 	rk3576-uart6-m3.dtbo \
 	rk3576-uart7-m0.dtbo \
