@@ -1,16 +1,7 @@
 /dts-v1/;
 /plugin/;
 
-#include <dt-bindings/usb/pd.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pwm/pwm.h>
-#include <dt-bindings/pinctrl/rockchip.h>
-#include <dt-bindings/input/rk-input.h>
-#include <dt-bindings/display/drm_mipi_dsi.h>
-#include <dt-bindings/display/rockchip_vop.h>
-#include <dt-bindings/sensor-dev.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3576-can0-m2.dtso"
 
 / {
 	metadata {
@@ -18,15 +9,5 @@
 		compatible = "seeed,recomputer-rk3576-devkit";
 		category = "misc";
 		description = "Routes CAN0 (can0m2 pins) to the 40-pin header.";
-	};
-
-	fragment@0 {
-		target = <&can0>;
-
-		__overlay__ {
-			status = "okay";
-			pinctrl-names = "default";
-			pinctrl-0 = <&can0m2_pins>;
-		};
 	};
 };
