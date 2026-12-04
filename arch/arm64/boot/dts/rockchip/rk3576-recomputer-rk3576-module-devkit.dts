@@ -20,7 +20,7 @@
 	gpio-leds {
 		compatible = "gpio-leds";
 
-		user-led {
+		state-led {
 			gpios = <&gpio0 RK_PB5 GPIO_ACTIVE_HIGH>;
 			linux,default-trigger = "heartbeat";
 		};
@@ -28,18 +28,7 @@
 
 };
 
-&es8311_sound {
-	status = "okay";
-	io-channels = <&saradc 3>;
-	io-channel-names = "adc-detect";
-	poll-interval = <100>;
-	hp-det-gpio = <&gpio2 RK_PD4 GPIO_ACTIVE_HIGH>;
-	hp-con-gpio = <&gpio0 RK_PC2 GPIO_ACTIVE_HIGH>;
-	pinctrl-0 = <&hp_det &hp_con>;
-};
-
 &fan0 {
-	status = "okay";
 	cooling-levels = <0 50 100 150 200 255>;
 	pwms = <&pwm2_8ch_7 0 60000 0>;
 
@@ -56,21 +45,9 @@
 		70000	4
 		80000	5
 	>;
+	status = "okay";
 };
 
-&gpio0 {
-    usb_hub_reset_hog: usb-hub-reset-hog {
-        gpio-hog;
-        gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
-        output-high;
-        line-name = "usb_hub_reset";
-    };
-};
-
-/*
- * Without this the OPP framework rejects all OPPs because
- * rockchip,supported-hw is set (bin-based matching) but the
- */
 &threshold {
 	temperature = <60000>;
 };
@@ -93,6 +70,22 @@
 	};
 };
 
+&pwm2_8ch_7 {
+	pinctrl-0 = <&pwm2m2_ch7>;
+	status = "okay";
+};
+
+&sdmmc {
+	status = "okay";
+};
+
+&sdmmc_pwr {
+	gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc_pwr_en>;
+	status = "okay";
+};
+
 /* Carrier wires the eMMC rails and strobe pins explicitly. */
 &sdhci {
 	vmmc-supply = <&vcc_3v3_s3>;
@@ -101,19 +94,36 @@
 	pinctrl-0 = <&emmc_bus8 &emmc_clk &emmc_cmd &emmc_strb>;
 };
 
-&pcie0 {
-	pinctrl-names = "default";
-	pinctrl-0 = <&pcie0m0_pins>;
-	reset-gpios = <&gpio2 RK_PB1 GPIO_ACTIVE_HIGH>;
-	rockchip,skip-scan-in-resume;
-	rockchip,perst-inactive-ms = <500>;
-	vpcie3v3-supply = <&vcc3v3_pcie>;
+/* USB3 OTG0/DP1.4 alt-mode. */
+&vp1 {
 	status = "okay";
 };
 
-&i2c5 {
+&es8311_sound {
+	io-channels = <&saradc 3>;
+	io-channel-names = "adc-detect";
+	poll-interval = <100>;
+	hp-det-gpio = <&gpio2 RK_PD4 GPIO_ACTIVE_HIGH>;
+	hp-con-gpio = <&gpio0 RK_PC2 GPIO_ACTIVE_HIGH>;
+	pinctrl-0 = <&hp_det &hp_con>;
 	status = "okay";
+};
+
+&usbdp_phy {
+	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
+	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
+};
+
+/* Type-C OTG 5V enable */
+&vcc5v0_otg {
+	gpio = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&vcc5v0_otg_en>;
+};
+
+&i2c5 {
 	pinctrl-0 = <&i2c5m2_xfer>;
+	status = "okay";
 
 	/* SoM audio codec; shared body in rk3576-recomputer-i2c-devs.dtsi */
 	es8311: es8311@18 {
@@ -128,82 +138,29 @@
 /* Fills the usbc0 and es8311 stubs above. */
 #include "rk3576-recomputer-i2c-devs.dtsi"
 
-/* USB3 OTG0/DP1.4 Alt */
-/* DP */
-&vp1 {
+&vcc3v3_pcie {
+	gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&pcie_pwr_en>;
 	status = "okay";
 };
 
-/* USB2 OTG0 */
-&pwm2_8ch_7 {
-	pinctrl-0 = <&pwm2m2_ch7>;
+&pcie0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&pcie0m0_pins>;
+	reset-gpios = <&gpio2 RK_PB1 GPIO_ACTIVE_HIGH>;
+	rockchip,skip-scan-in-resume;
+	rockchip,perst-inactive-ms = <500>;
+	vpcie3v3-supply = <&vcc3v3_pcie>;
 	status = "okay";
 };
 
-&pinctrl {
-
-	i2c4 {
-		i2c4m1_xfer_pullup: i2c4m1-xfer-pullup {
-			rockchip,pins =
-				<4 RK_PA4 11 &pcfg_pull_up_smt>,
-				<4 RK_PA6 11 &pcfg_pull_up_smt>;
-		};
-	};
-
-	i2c7 {
-		i2c7m1_xfer_pullup: i2c7m1-xfer-pullup {
-			rockchip,pins =
-				<3 RK_PA0 11 &pcfg_pull_up_smt>,
-				<3 RK_PA1 11 &pcfg_pull_up_smt>;
-		};
-	};
-
-	i2c8 {
-		i2c8m2_xfer_pullup: i2c8m2-xfer-pullup {
-			rockchip,pins =
-				<2 RK_PB6 11 &pcfg_pull_up_smt>,
-				<2 RK_PB7 11 &pcfg_pull_up_smt>;
-		};
-	};
-
-	headphone {
-		hp_det: hp-det {
-			rockchip,pins = <2 RK_PD4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-		hp_con: hp-con {
-			rockchip,pins = <0 RK_PC2 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	usb {
-		// TYPE-C
-		aw35615_int: aw35615-int {
-			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	pcie {
-		pcie_pwr_en: pcie-pwr-en {
-			rockchip,pins = <2 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
-	};
-
-	fan {
-		fan_tach: fan-tach {
-			rockchip,pins = <0 RK_PD0 RK_FUNC_GPIO &pcfg_pull_up>;
-        };
-    };
-
-	vcc5v0_otg {
-		vcc5v0_otg_en: vcc5v0-otg-en {
-			rockchip,pins = <0 RK_PC1 RK_FUNC_GPIO &pcfg_pull_up>;
-		};
-	};
-
-	sdmmc {
-		sdmmc_pwr_en: sdmmc-pwr-en {
-			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
-		};
+&gpio0 {
+	usb_hub_reset_hog: usb-hub-reset-hog {
+		gpio-hog;
+		gpios = <RK_PC3 GPIO_ACTIVE_HIGH>;
+		output-high;
+		line-name = "usb_hub_reset";
 	};
 };
 
@@ -322,32 +279,65 @@
 		"", "", "", "";
 };
 
-&sdmmc {
-	status = "okay";
-};
+&pinctrl {
+	i2c4 {
+		i2c4m1_xfer_pullup: i2c4m1-xfer-pullup {
+			rockchip,pins =
+				<4 RK_PA4 11 &pcfg_pull_up_smt>,
+				<4 RK_PA6 11 &pcfg_pull_up_smt>;
+		};
+	};
 
-&sdmmc_pwr {
-	gpios = <&gpio0 RK_PB6 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&sdmmc_pwr_en>;
-	status = "okay";
-};
+	i2c7 {
+		i2c7m1_xfer_pullup: i2c7m1-xfer-pullup {
+			rockchip,pins =
+				<3 RK_PA0 11 &pcfg_pull_up_smt>,
+				<3 RK_PA1 11 &pcfg_pull_up_smt>;
+		};
+	};
 
-&usbdp_phy {
-	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
-	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
-};
+	i2c8 {
+		i2c8m2_xfer_pullup: i2c8m2-xfer-pullup {
+			rockchip,pins =
+				<2 RK_PB6 11 &pcfg_pull_up_smt>,
+				<2 RK_PB7 11 &pcfg_pull_up_smt>;
+		};
+	};
 
-/* Type-C OTG 5V enable */
-&vcc5v0_otg {
-	gpio = <&gpio0 RK_PC1 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&vcc5v0_otg_en>;
-};
+	fan {
+		fan_tach: fan-tach {
+			rockchip,pins = <0 RK_PD0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
 
-&vcc3v3_pcie {
-	status = "okay";
-	gpios = <&gpio2 RK_PD5 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&pcie_pwr_en>;
+	sdmmc {
+		sdmmc_pwr_en: sdmmc-pwr-en {
+			rockchip,pins = <0 RK_PB6 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	headphone {
+		hp_det: hp-det {
+			rockchip,pins = <2 RK_PD4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+		hp_con: hp-con {
+			rockchip,pins = <0 RK_PC2 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	usb {
+		/* Type-C0 */
+		aw35615_int: aw35615-int {
+			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+		vcc5v0_otg_en: vcc5v0-otg-en {
+			rockchip,pins = <0 RK_PC1 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+
+	pcie {
+		pcie_pwr_en: pcie-pwr-en {
+			rockchip,pins = <2 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
 };

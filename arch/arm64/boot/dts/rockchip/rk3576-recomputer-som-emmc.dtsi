@@ -11,7 +11,7 @@
 
 #include "rk3576-recomputer-som.dtsi"
 
-/* eMMC on module (32/64/128GB, 8-bit HS400): enable the common setup */
+/* Enable the common eMMC setup on this variant. */
 &sdhci {
 	status = "okay";
 };

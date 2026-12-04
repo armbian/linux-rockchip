@@ -38,7 +38,6 @@
     };
 };
 
-// cam1: i2c6
 &i2c6 {
 	status = "okay";
 	pinctrl-0 = <&i2c6m3_xfer>;
@@ -64,7 +63,7 @@
         };
     };
 
- /**************raspberry pi cam v3**************/
+	/* Raspberry Pi Camera v3: IMX708 + DW9817 VCM */
 	dw9817_1: dw9817@c {
 		compatible = "dongwoon,dw9800w";
 		status = "okay";

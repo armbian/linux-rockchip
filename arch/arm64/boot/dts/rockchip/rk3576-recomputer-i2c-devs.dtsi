@@ -8,6 +8,23 @@
 #include <dt-bindings/pinctrl/rockchip.h>
 #include <dt-bindings/usb/pd.h>
 
+&es8311 {
+	status = "okay";
+	compatible = "everest,es8311";
+	reg = <0x18>;
+	#sound-dai-cells = <0>;
+	adc-pga-gain = <6>;     /* 18dB */
+	adc-volume = <0xbf>;    /* 0dB */
+	dac-volume = <0xbf>;    /* 0dB */
+	aec-mode = "adc left, adc right";
+	clocks = <&mclkout_sai1>;
+	clock-names = "mclk";
+	assigned-clocks = <&mclkout_sai1>;
+	assigned-clock-rates = <12288000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sai1m0_mclk>;
+};
+
 &usbc0 {
 	compatible = "fcs,fusb302";
 	reg = <0x22>;
@@ -72,21 +89,4 @@
 			};
 		};
 	};
-};
-
-&es8311 {
-	status = "okay";
-	compatible = "everest,es8311";
-	reg = <0x18>;
-	#sound-dai-cells = <0>;
-	adc-pga-gain = <6>;     /* 18dB */
-	adc-volume = <0xbf>;    /* 0dB */
-	dac-volume = <0xbf>;    /* 0dB */
-	aec-mode = "adc left, adc right";
-	clocks = <&mclkout_sai1>;
-	clock-names = "mclk";
-	assigned-clocks = <&mclkout_sai1>;
-	assigned-clock-rates = <12288000>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&sai1m0_mclk>;
 };

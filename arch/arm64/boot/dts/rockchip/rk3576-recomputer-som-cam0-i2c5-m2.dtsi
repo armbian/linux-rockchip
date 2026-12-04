@@ -26,7 +26,6 @@
     };
 };
 
-// cam0: i2c5
 &i2c5 {
 	status = "okay";
 	pinctrl-0 = <&i2c5m2_xfer>;
