@@ -16,7 +16,6 @@
 #include "rk3576-rk806.dtsi"
 
 / {
-
 	vcc_1v1_nldo_s3: vcc-1v1-nldo-s3 {
 		compatible = "regulator-fixed";
 		regulator-name = "vcc_1v1_nldo_s3";
@@ -178,18 +177,10 @@
 		     &eth0m0_rgmii_bus>;
 	tx_delay = <0x20>;
 
+	/* phy node is board wiring; som.dtsi / devkit.dts declare it (strap differs) */
 	phy-handle = <&rgmii_phy0>;
 	/* off by default: SoM PHY, some carriers leave the MDI unwired */
 	status = "disabled";
-};
-
-&mdio0 {
-	/* strap address differs per carrier: devkit 0x0, SoM 0x1 */
-	rgmii_phy0: ethernet-phy@1 {
-		compatible = "ethernet-phy-ieee802.3-c22";
-		realtek,clkout-disable;
-		reg = <0x1>;
-	};
 };
 
 /* TF card. */

@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Copyright (c) 2024 Luckfox Technology Co., Ltd.
+ * reComputer RK3576 DevKit MIPI CSI cameras
  *
+ * Two connectors, each IMX708 + DW9817 VCM: cam0 on I2C7/DCPHY0,
+ * cam1 on I2C2/DPHY0.
+ *
+ * Copyright (c) 2024 Luckfox Technology Co., Ltd.
+ * Copyright (c) 2026 Seeed Studio
  */
 
 / {
-
     cam0_pwr: cam0-pwr {
         status = "disabled";
         compatible = "regulator-fixed";
@@ -70,7 +74,6 @@
 
 };
 
-// cam0: i2c7
 &i2c7 {
 	status = "disabled";
 	pinctrl-0 = <&i2c7m1_xfer>;
@@ -133,7 +136,6 @@
 	};
 };
 
-// cam1: i2c2
 &i2c2 {
 	status = "disabled";
 
@@ -158,7 +160,7 @@
         };
     };
 
- /**************raspberry pi cam v3**************/
+	/* Raspberry Pi Camera v3: IMX708 + DW9817 VCM */
 	dw9817_1: dw9817@c {
 		compatible = "dongwoon,dw9800w";
 		status = "disabled";
@@ -196,8 +198,6 @@
 		};
 	};
 };
-
-/*-----------------------------------------------------------------------*/
 
 &csi2_dcphy0 {
 	status = "disabled";
@@ -275,8 +275,6 @@
     status = "disabled";
 };
 
-/*-----------------------------------------------------------------------*/
-
 &mipi0_csi2 {
 	status = "disabled";
 
@@ -339,8 +337,6 @@
 	};
 };
 
-/*-----------------------------------------------------------------------*/
-
 &rkcif_mipi_lvds {
 	status = "disabled";
 
@@ -361,8 +357,6 @@
 	};
 };
 
-/*-----------------------------------------------------------------------*/
-
 &rkcif_mipi_lvds_sditf {
 	status = "disabled";
 
@@ -382,8 +376,6 @@
 		};
 	};
 };
-
-/*-----------------------------------------------------------------------*/
 
 &rkisp_vir0 {
 	status = "disabled";
@@ -413,8 +405,6 @@
 	};
 };
 
-/*-----------------------------------------------------------------------*/
-
 &rkcif {
 	status = "disabled";
 };
@@ -438,5 +428,3 @@
 &rkvpss_mmu {
 	status = "disabled";
 };
-
-/*-----------------------------------------------------------------------*/

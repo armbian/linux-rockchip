@@ -1,25 +1,21 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 
 /*
- * reComputer RK3576 SoM (SOM board, 200-pin BTB carrier)
- *
- * On-module devices:
- *   - RK3576 + RK806S PMIC + LPDDR5 + eMMC
- *   - WiFi/BT combo module (WL6201S, SDIO + UART)
- *   - GMAC0 PHY RTL8211F-CG (RGMII, MDI routed to carrier)
- *   - EEPROM FT24C32A + RTC PCF85063 (shared I2C2_M0)
- *   - HDMI TX (enable/HPD/DDC generated on module)
- *   - USB3 OTG0 (DP alt-mode capable) / USB2 OTG0 / USB2+USB3 OTG1
- *
- * Carrier-board devices belong to the board dts including this file.
+ * reComputer RK3576 SoM (200-pin BTB carrier): RK806S PMIC, LPDDR5, eMMC,
+ * WL6201S WiFi/BT, RTL8211F-CG GMAC0 PHY, EEPROM + RTC, HDMI TX.
+ * Carrier devices belong to the board dts including this file.
  *
  * Copyright (c) 2026 Seeed Studio
  */
 
 #include "rk3576-recomputer-common.dtsi"
 
-/ {
+/*
+ * Boot storage: eMMC (default) or SPI NOR (R591-R596 stuffing), mutually
+ * exclusive — one of -som-emmc.dtsi / -som-flash.dtsi includes this file.
+ */
 
+/ {
 	sdio_pwrseq: sdio-pwrseq {
 		compatible = "mmc-pwrseq-simple";
 		pinctrl-names = "default";
@@ -49,17 +45,24 @@
 		BT,wake_host_irq = <&gpio0 RK_PB1 GPIO_ACTIVE_HIGH>;
 		status = "okay";
 	};
-
 };
 
-/*
- * Boot storage on module comes in two mutually exclusive flavors
- * (shared FSPI0/eMMC pads, selected by R591-R596 stuffing):
- *   - eMMC variant (default): see rk3576-recomputer-som-emmc.dtsi
- *   - SPI NOR variant:        see rk3576-recomputer-som-flash.dtsi
- * Each variant includes this file; the board dts includes exactly
- * one variant (both together would silently merge).
- */
+&gmac0 {
+	/* RTL8211F-CG RGMII, 25 MHz crystal on module */
+	snps,reset-gpio = <&gpio2 RK_PB3 GPIO_ACTIVE_LOW>;
+	snps,reset-active-low;
+
+	status = "okay";
+};
+
+/* GMAC0 PHY on module, strapped at 0x1 */
+&mdio0 {
+	rgmii_phy0: ethernet-phy@1 {
+		compatible = "ethernet-phy-ieee802.3-c22";
+		realtek,clkout-disable;
+		reg = <0x1>;
+	};
+};
 
 /* WiFi (WL6201S) */
 &sdio {
@@ -70,36 +73,38 @@
 &vp1 {
 	assigned-clocks = <&cru DCLK_VP1_SRC>;
 	assigned-clock-parents = <&cru PLL_VPLL>;
+	rockchip,plane-mask = <(1 << ROCKCHIP_VOP2_CLUSTER1 | 1 << ROCKCHIP_VOP2_ESMART1)>;
+	rockchip,primary-plane = <ROCKCHIP_VOP2_ESMART1>;
+	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER1>;
 };
 
 /* HDMI TX on module, Type-A connector on carrier */
 &hdmi {
-	status = "okay";
 	cec-enable;
 
 	/* HDMI_TX_ON_H */
 	enable-gpios = <&gpio2 RK_PB0 GPIO_ACTIVE_HIGH>;
 	ddc-i2c-scl-high-time-ns = <4812>;
 	ddc-i2c-scl-low-time-ns = <5000>;
-};
-
-&vp1 {
-	rockchip,plane-mask = <(1 << ROCKCHIP_VOP2_CLUSTER1 | 1 << ROCKCHIP_VOP2_ESMART1)>;
-	rockchip,primary-plane = <ROCKCHIP_VOP2_ESMART1>;
-	cursor-win-id = <ROCKCHIP_VOP2_CLUSTER1>;
-};
-
-/*
- * GMAC0: RTL8211F-CG on module, RGMII M0.
- * PHY address 0x1 (PHYAD[2:0] = 001), reset GPIO2_B3.
- * 25 MHz crystal on module (REFCLKO25M output not routed, R210 DNP).
- */
-
-/* bt pcm/i2s */
-&sai2 {
 	status = "okay";
+};
+
+&sai1 {
 	rockchip,sai-rx-route = <0 1 2 3>;
 	rockchip,sai-tx-route = <0 1 2 3>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sai1m0_lrck
+		     &sai1m0_sclk
+		     &sai1m0_sdi0
+		     &sai1m0_sdo0>;
+	status = "okay";
+};
+
+/* BT PCM/I2S. */
+&sai2 {
+	rockchip,sai-rx-route = <0 1 2 3>;
+	rockchip,sai-tx-route = <0 1 2 3>;
+	status = "okay";
 };
 
 /* USB2/USB3 OTG1: host, carrier may attach a hub (USB5744) */
@@ -108,38 +113,33 @@
 	status = "okay";
 };
 
-/*
- * I2C2_M0: on-module EEPROM (FT24C32A @0x50) + RTC (PCF85063 @0x51).
- * RTC backup: VBAT_RTC from carrier super-capacitor.
- */
-
+/* RTC backup VBAT_RTC from carrier super-capacitor. */
 &i2c2 {
-	status = "okay";
 	pinctrl-names = "default";
 	pinctrl-0 = <&i2c2m0_xfer>;
 
+	status = "okay";
 	eeprom: eeprom@50 {
-		status = "okay";
 		compatible = "atmel,24c32";
 		reg = <0x50>;
 		pagesize = <32>;
+		status = "okay";
 	};
 
 	pcf85063: rtc@51 {
 		compatible = "nxp,pcf85063a";
 		reg = <0x51>;
 		wakeup-source;
-		status = "okay";
 		interrupt-parent = <&gpio0>;
 		interrupts = <RK_PA5 IRQ_TYPE_EDGE_FALLING>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&rtc_int>;
 		quartz-load-femtofarads = <12500>;
+		status = "okay";
 	};
 };
 
 &pinctrl {
-
 	wifi {
 		wifi_host_wake_irq: wifi-host-wake-irq {
 			rockchip,pins = <0 RK_PB0 RK_FUNC_GPIO &pcfg_pull_down>;
@@ -156,27 +156,9 @@
 		};
 	};
 
-	rtc_pinctrl {
+	rtc {
 		rtc_int: rtc-int {
 			rockchip,pins = <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_up>;
 		};
 	};
-};
-
-&sai1 {
-	status = "okay";
-	rockchip,sai-rx-route = <0 1 2 3>;
-		rockchip,sai-tx-route = <0 1 2 3>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&sai1m0_lrck
-		     &sai1m0_sclk
-		     &sai1m0_sdi0
-		     &sai1m0_sdo0>;
-};
-
-&gmac0 {
-	snps,reset-gpio = <&gpio2 RK_PB3 GPIO_ACTIVE_LOW>;
-	snps,reset-active-low;
-
-	status = "okay";
 };

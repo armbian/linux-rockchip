@@ -39,8 +39,7 @@
 	 * the real bootargs come from the bootscript. */
 	/delete-node/ chosen;
 
-	/* Type-C0 VBUS 5V, TYPEC5V_PWREN_H = GPIO4_C6 */
-	/* USR_LED_R/G/B = GPIO2_A0/A1/A2, STATE_LED = GPIO0_C5 (J12 header) */
+	/* USR_LED_R/G/B, STATE_LED (J12 header) */
 	gpio-leds {
 		compatible = "gpio-leds";
 
@@ -99,134 +98,49 @@
 		vout-supply = <&iso_5v>;
 	};
 
-	/*
-	 * Buzzer (passive, driven by 2N7002). PWM square wave on
-	 * pwm2_ch7_m2 (GPIO2_D7); input EV_SND, drive with
-	 * `beep -e /dev/input/eventX -f 2730 -l 200`.
-	 */
+	/* Passive buzzer via 2N7002 on pwm2_ch7_m2 (GPIO2_D7); EV_SND
+	 * input, drive with `beep -e /dev/input/eventX -f 2730 -l 200`. */
 	buzzer: pwm-beeper {
-		status = "okay";
 		compatible = "pwm-beeper";
 		pwms = <&pwm2_8ch_7 0 5000 0>;
+		status = "okay";
 	};
 
-	/*
-	 * Boot-mode DIP switch (nRPIBOOT): SARADC channel 0 divider,
-	 * selects maskrom/recovery boot (handled by the boot ROM).
-	 * Exposed as a key for userspace notification.
-	 */
+	/* Boot-mode DIP (nRPIBOOT): SARADC0 divider selects maskrom boot
+	 * (boot ROM handles it); exposed as a key for userspace. */
 	boot-keys {
 		compatible = "adc-keys";
 		io-channels = <&saradc 0>;
 		io-channel-names = "buttons";
 		keyup-threshold-microvolt = <1800000>;
-		status = "okay";
 
+		status = "okay";
 		boot-mode-switch {
 			linux,code = <KEY_SETUP>;
 			label = "boot mode";
-			/* 5V through 100R + 100R divider, clamped to 1V8 domain.
-			 * Measured 2026-08-21: normal position ~1614mV, maskrom
-			 * position ~15mV; threshold set at the midpoint.
-			 */
+			/* 5V through 2x100R, clamped to 1V8. Measured 2026-08-21:
+			 * normal ~1614mV, maskrom ~15mV; threshold at midpoint. */
 			press-threshold-microvolt = <800000>;
 		};
 	};
 
 };
 
+/* Debug console: CH343P USB-UART on Type-C1, UART0_M0; the
+ * fiq-debugger owns serial-id 0, so &uart0 must stay disabled. */
 &es8311_sound {
-	status = "okay";
 	/* HP_DET_L = GPIO4_A6, HP_CTL_H = GPIO4_A4 */
 	hp-det-gpio = <&gpio4 RK_PA6 GPIO_ACTIVE_HIGH>;
 	hp-con-gpio = <&gpio4 RK_PA4 GPIO_ACTIVE_HIGH>;
 	pinctrl-0 = <&hp_det &hp_con>;
+	status = "okay";
 };
 
 /*
- * Debug console: CH343P USB-UART on Type-C1, wired to UART0_M0.
- * Console is the fiq-debugger (ttyFIQ0), using the rk3576-linux.dtsi
- * defaults (fiq-debugger okay on serial-id 0 + uart0 node disabled,
- * pinctrl uart0m0_xfer) - same as the devkit and module-devkit boards.
- * Do NOT enable &uart0 here: its probe conflicts with the fiq-debugger
- * claiming serial-id 0.
- */
-
-/* ES8311 I2S, SAI1_M0 */
-/*
- * I2C0_M1 (GPIO0_C1/C2): carrier codec + Type-C CC controller.
- */
-&i2c0 {
-	status = "okay";
-	pinctrl-names = "default";
-	pinctrl-0 = <&i2c0m1_xfer>;
-
-	/* SoM audio codec; shared body in rk3576-recomputer-i2c-devs.dtsi */
-	es8311: es8311@18 {
-	};
-
-	/* TypeC0 CC controller: AW35615/HUSB311, fusb302 compatible;
-	 * shared body in rk3576-recomputer-i2c-devs.dtsi */
-	usbc0: fusb302@22 {
-	};
-};
-
-/* Fills the usbc0 and es8311 stubs above. */
-#include "rk3576-recomputer-i2c-devs.dtsi"
-
-/* I2C3_M1 (GPIO0_C6/C7): Mini PCIe SIM switch (SGM7222) + module ID + watchdog */
-&i2c3 {
-	status = "okay";
-	pinctrl-names = "default";
-	pinctrl-0 = <&i2c3m1_xfer>;
-
-	/*
-	 * PCF8563T hardware watchdog. Same 7-bit address as the SoM
-	 * PCF85063, but on a different bus; that one stays rtc0.
-	 */
-	pcf8563_wdt: rtc@51 {
-		compatible = "nxp,pcf8563";
-		reg = <0x51>;
-		/* INT wired to the reset circuit: expose countdown timer
-		 * as /dev/watchdog (see rtc-pcf8563 nxp,timer-watchdog) */
-		nxp,timer-watchdog;
-		timeout-sec = <30>;
-	};
-};
-
-/*
- * SPI3_M0 (GPIO3_A0-A3): LoRa SX1261 on Mini PCIe.
- * No in-tree SX126x SPI driver; expose as spidev for now.
- */
-&spi3 {
-	status = "okay";
-	pinctrl-names = "default";
-	pinctrl-0 = <&spi3m0_pins &spi3m0_csn0>;
-
-	spidev@0 {
-		compatible = "spidev";
-		reg = <0>;
-		spi-max-frequency = <5000000>;
-		status = "okay";
-	};
-
-};
-
-/* Buzzer PWM: pwm2_ch7_m2 on GPIO2_D7 (see pwm-beeper above) */
-&pwm2_8ch_7 {
-	status = "okay";
-	pinctrl-names = "active";
-	pinctrl-0 = <&pwm2m2_ch7>;
-};
-
-/*
- * GMAC1: Maxio MAE0621A on carrier, RGMII M0.
- * PHY address 0x0, reset GPIO2_B4.
- * The strap leaves the PHY's internal RGMII delays off, so phy-mode
- * is "rgmii" and both delays come from the MAC side. With the Q3C
- * initialization, tx 0x00..0x17 passes traffic on this board while
- * tx 0x1a loses transmitted frames. Use tx 0x0a to retain timing
- * margin and keep the previously calibrated rx 0x1a.
+ * GMAC1: Maxio MAE0621A, RGMII M0, PHY 0x0, reset GPIO2_B4. The
+ * strap leaves the PHY delays off, so phy-mode "rgmii" with both
+ * delays from the MAC. Measured: tx 0x1a drops frames, tx 0x0a
+ * passes with margin; rx 0x1a calibrated.
  */
 &gmac1 {
 	phy-mode = "rgmii";
@@ -254,24 +168,119 @@
 	rgmii_phy1: phy@0 {
 		compatible = "ethernet-phy-ieee802.3-c22";
 		reg = <0x0>;
-		/*
-		 * No dedicated binding: bound by the generic C22 driver.
-		 * RJ45 LEDs fall back to the PHY strap default (amber
-		 * steady on) until a dedicated MAE0621A driver lands.
-		 */
+		/* No dedicated binding: the generic C22 driver binds; LEDs
+		 * stay at the strap default until a MAE0621A driver lands. */
 	};
 };
 
+/* WQ9201S SDIO: 100 MHz (200 MHz was marginal on this module) */
+&sdio {
+	max-frequency = <100000000>;
+};
+
+/* USB3 OTG0 with 4-lane DP alt-mode on Type-C0. */
+&vp1 {
+	status = "okay";
+};
+
 /*
- * CAN1: TPT71044 isolated transceiver, GPIO4_B4/B5 (M2).
- * Use the CAN-FD capable variant of the controller that rk3576_can
- * exposes for "rockchip,rk3576-canfd".
+ * HDMI DDC: without the falling-edge delay, EDID reads fail
+ * intermittently on this board (all upstream RK3576 dts use 360 ns).
  */
+&hdmi {
+	ddc-i2c-scl-high-time-ns = <5000>;
+	rockchip,sda-falling-delay-ns = <360>;
+};
+
+/* BT PCM/I2S is not wired for this module; BT runs over UART (ttyS4) */
+&sai2 {
+	status = "disabled";
+};
+
+/* Buzzer PWM (see pwm-beeper above) */
+&pwm2_8ch_7 {
+	pinctrl-names = "active";
+	pinctrl-0 = <&pwm2m2_ch7>;
+	status = "okay";
+};
+
+/* 4-lane DP alt-mode on Type-C0 (devkits keep the 2-lane default) */
+&usbdp_phy {
+	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
+	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
+	rockchip,dp-lane-mux = <0 1 2 3>;
+};
+
+/* Type-C0 VBUS 5V, TYPEC5V_PWREN_H */
+&vcc5v0_otg {
+	gpio = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&vcc5v0_otg_en>;
+};
+
+/* I2C0_M1: carrier codec + Type-C CC controller. */
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0m1_xfer>;
+	status = "okay";
+
+	/* SoM audio codec; shared body in rk3576-recomputer-i2c-devs.dtsi */
+	es8311: es8311@18 {
+	};
+
+	/* TypeC0 CC controller: AW35615/HUSB311, fusb302 compatible;
+	 * shared body in rk3576-recomputer-i2c-devs.dtsi */
+	usbc0: fusb302@22 {
+	};
+};
+
+/* Fills the usbc0 and es8311 stubs above. */
+#include "rk3576-recomputer-i2c-devs.dtsi"
+
+/* I2C3_M1: Mini PCIe SIM switch, module ID, watchdog */
+&i2c3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c3m1_xfer>;
+
+	status = "okay";
+
+	/*
+	 * PCF8563T hardware watchdog. Same 7-bit address as the SoM
+	 * PCF85063, but on a different bus; that one stays rtc0.
+	 */
+	pcf8563_wdt: rtc@51 {
+		compatible = "nxp,pcf8563";
+		reg = <0x51>;
+		/* INT wired to the reset circuit: expose countdown timer
+		 * as /dev/watchdog (see rtc-pcf8563 nxp,timer-watchdog) */
+		nxp,timer-watchdog;
+		timeout-sec = <30>;
+	};
+};
+
+/* SPI3_M0: LoRa SX1261 on Mini PCIe; no in-tree SX126x driver,
+ * exposed as spidev for now. */
+&spi3 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&spi3m0_pins &spi3m0_csn0>;
+
+	status = "okay";
+	spidev@0 {
+		compatible = "spidev";
+		reg = <0>;
+		spi-max-frequency = <5000000>;
+		status = "okay";
+	};
+
+};
+
+/* CAN1: TPT71044 isolated transceiver, GPIO4_B4/B5 (M2); the
+ * CAN-FD capable "rockchip,rk3576-canfd" variant. */
 &can1 {
 	compatible = "rockchip,rk3576-canfd";
-	status = "okay";
 	pinctrl-names = "default";
 	pinctrl-0 = <&can1m2_pins>;
+	status = "okay";
 };
 
 /* PCIe0: M.2 Key-M NVMe, PERST GPIO2_B1 */
@@ -281,23 +290,27 @@
 	status = "okay";
 };
 
-/* USB3 OTG0 with 4-lane DP alt-mode on Type-C0 */
-/* DP alt-mode output */
-&vp1 {
-	status = "okay";
+/*
+ * SoM-level overrides against rk3576-recomputer-som.dtsi: the WiFi/BT
+ * combo is an FCS960KAAMD module with WQ9201S silicon (the "wl6201s"
+ * in the SoM dtsi predates the identification).
+ */
+/* WQ9201S: chip type + external 32.768 kHz clock from the on-module PCF85063 */
+&wireless_wlan {
+	wifi_chip_type = "fcs960k";
+	clocks = <&pcf85063>;
+	clock-names = "ext_clock";
+};
+
+/* PCF85063A: export xin32k to the WiFi module instead of quartz load */
+&pcf85063 {
+	/delete-property/ quartz-load-femtofarads;
+	#clock-cells = <0>;
+	clock-frequency = <32768>;
+	clock-output-names = "xin32k";
 };
 
 &gpio0 {
-	gpio-line-names =
-		/* GPIO0_A0-A7 */
-		"", "", "", "", "", "", "", "",
-		/* GPIO0_B0-B7 */
-		"", "", "", "", "TYPEC_INT", "CH344_RESET", "", "",
-		/* GPIO0_C0-C7 */
-		"", "", "", "USB_HUB_RESET", "EXT_WDT_WDI", "STATE_LED", "", "",
-		/* GPIO0_D0-D7 */
-		"", "EEPROM_WP", "", "", "", "", "", "";
-
 	/* USB5744 hub reset, UPR (GPIO0_C3) */
 	usb_hub_reset_hog: usb-hub-reset-hog {
 		gpio-hog;
@@ -315,8 +328,53 @@
 	};
 };
 
-&pinctrl {
+&gpio0 {
+	gpio-line-names =
+		/* GPIO0_A0-A3 */
+		"", "", "", "",
+		/* GPIO0_A4-A7 */
+		"", "", "", "",
 
+		/* GPIO0_B0-B3 */
+		"", "", "", "",
+		/* GPIO0_B4-B7 */
+		"TYPEC_INT", "CH344_RESET", "", "",
+
+		/* GPIO0_C0-C3 */
+		"", "", "", "USB_HUB_RESET",
+		/* GPIO0_C4-C7 */
+		"EXT_WDT_WDI", "STATE_LED", "", "",
+
+		/* GPIO0_D0-D3 */
+		"", "EEPROM_WP", "", "",
+		/* GPIO0_D4-D7 */
+		"", "", "", "";
+};
+
+&gpio2 {
+	gpio-line-names =
+		/* GPIO2_A0-A3 */
+		"USR_LED_R", "USR_LED_G", "USR_LED_B", "ISO_DOUT1",
+		/* GPIO2_A4-A7 */
+		"5V_ISO_EN", "ISO_DIN1", "CAN_120R_EN", "I2C_SWITCH_CTL",
+
+		/* GPIO2_B0-B3 */
+		"HDMI_TX_ON_H", "PCIE0_PERSTn", "", "GMAC0_RSTn",
+		/* GPIO2_B4-B7 */
+		"GMAC1_RSTn", "PCIE_1PPS", "SX1261_RST", "M2B_PCIE_Reset",
+
+		/* GPIO2_C0-C3 */
+		"GMAC1_RXD2", "GMAC1_RXD3", "GMAC1_RXCLK", "GMAC1_TXD2",
+		/* GPIO2_C4-C7 */
+		"GMAC1_TXD3", "GMAC1_TXCLK", "GMAC1_TXD0", "GMAC1_TXD1",
+
+		/* GPIO2_D0-D3 */
+		"GMAC1_TXCTL", "GMAC1_RXD0", "GMAC1_RXD1", "GMAC1_RXCTL",
+		/* GPIO2_D4-D7 */
+		"GMAC1_MDC", "GMAC1_MDIO", "SX1261_BUSY", "BUZZER_EN";
+};
+
+&pinctrl {
 	headphone {
 		hp_det: hp-det {
 			rockchip,pins = <4 RK_PA6 RK_FUNC_GPIO &pcfg_pull_up>;
@@ -335,76 +393,4 @@
 			rockchip,pins = <4 RK_PC6 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
 	};
-};
-
-&gpio2 {
-	gpio-line-names =
-		/* GPIO2_A0-A7 */
-		"USR_LED_R", "USR_LED_G", "USR_LED_B", "ISO_DOUT1",
-		"5V_ISO_EN", "ISO_DIN1", "CAN_120R_EN", "I2C_SWITCH_CTL",
-		/* GPIO2_B0-B7 */
-		"HDMI_TX_ON_H", "PCIE0_PERSTn", "", "GMAC0_RSTn",
-		"GMAC1_RSTn", "PCIE_1PPS", "SX1261_RST", "M2B_PCIE_Reset",
-		/* GPIO2_C0-C7 */
-		"GMAC1_RXD2", "GMAC1_RXD3", "GMAC1_RXCLK", "GMAC1_TXD2",
-		"GMAC1_TXD3", "GMAC1_TXCLK", "GMAC1_TXD0", "GMAC1_TXD1",
-		/* GPIO2_D0-D7 */
-		"GMAC1_TXCTL", "GMAC1_RXD0", "GMAC1_RXD1", "GMAC1_RXCTL",
-		"GMAC1_MDC", "GMAC1_MDIO", "SX1261_BUSY", "BUZZER_EN";
-};
-
-/* -------------------------------------------------------------------------
- * SoM-level overrides against the shared rk3576-recomputer-som.dtsi.
- * The on-module WiFi/BT combo is an FCS960KAAMD module with WQ9201S silicon
- * (probed on this carrier; the "wl6201s" chip type in the SoM dtsi predates
- * the silicon identification). Kept as carrier-local overrides until the
- * module variants are sorted out upstream.
- * ----------------------------------------------------------------------- */
-
-/* WQ9201S: chip type + external 32.768 kHz clock from the on-module PCF85063 */
-&wireless_wlan {
-	wifi_chip_type = "fcs960k";
-	clocks = <&pcf85063>;
-	clock-names = "ext_clock";
-};
-
-/* WQ9201S SDIO: 100 MHz (200 MHz was marginal on this module) */
-&sdio {
-	max-frequency = <100000000>;
-};
-
-/* BT PCM/I2S is not wired for this module; BT runs over UART (ttyS4) */
-&sai2 {
-	status = "disabled";
-};
-
-/*
- * HDMI DDC: without the falling-edge delay, EDID reads fail
- * intermittently on this board (all upstream RK3576 dts use 360 ns).
- */
-&hdmi {
-	ddc-i2c-scl-high-time-ns = <5000>;
-	rockchip,sda-falling-delay-ns = <360>;
-};
-
-/* PCF85063A: export xin32k to the WiFi module instead of quartz load */
-&pcf85063 {
-	/delete-property/ quartz-load-femtofarads;
-	#clock-cells = <0>;
-	clock-frequency = <32768>;
-	clock-output-names = "xin32k";
-};
-
-/* 4-lane DP alt-mode on Type-C0 (devkits keep the 2-lane default) */
-&usbdp_phy {
-	sbu1-dc-gpios = <&gpio4 RK_PC4 GPIO_ACTIVE_HIGH>;
-	sbu2-dc-gpios = <&gpio4 RK_PC5 GPIO_ACTIVE_HIGH>;
-	rockchip,dp-lane-mux = <0 1 2 3>;
-};
-
-/* Type-C OTG 5V enable */
-&vcc5v0_otg {
-	gpio = <&gpio4 RK_PC6 GPIO_ACTIVE_HIGH>;
-	pinctrl-names = "default";
-	pinctrl-0 = <&vcc5v0_otg_en>;
 };
