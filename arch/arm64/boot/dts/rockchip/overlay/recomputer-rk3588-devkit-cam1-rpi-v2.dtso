@@ -1,7 +1,28 @@
 /dts-v1/;
 /plugin/;
 
-#include "recomputer-rk3588-cam-infra.dtsi"
+/* devkit CAM1: I2C6 (SoC default mux), MIPI RX via DPHY3. */
+
+/* pipeline: I2C bus + MIPI chain */
+#define CAMX_I2C i2c6
+#define CAMX_RX csi2_dphy3
+#define CAMX_CSI2 mipi4_csi2
+#define CAMX_LVDS rkcif_mipi_lvds4
+#define CAMX_SDITF rkcif_mipi_lvds4_sditf
+
+/* power rails */
+#define CAMX_PWR_GPIO gpio3 RK_PB0 GPIO_ACTIVE_HIGH
+#define CAMX_PWR_NODE cam1-pwr
+#define CAMX_RST_GPIO gpio0 RK_PB7 GPIO_ACTIVE_HIGH
+#define CAMX_RST_NODE cam1-rst
+#define CAMX_RST_NAME "cam1_pwr"
+
+/* 24M clock */
+#define CAMX_CLK clk_cam_24m_1
+#define CAMX_CLK_NODE external-camera-clock-24m-1
+
+#include "recomputer-rk3588-cam1-pipeline.dtsi"
+#include "recomputer-cam-rpi-v2-sensor.dtsi"
 
 / {
 	metadata {
@@ -10,75 +31,5 @@
 		category = "camera";
 		exclusive = "recomputer-rk3588-cam1";
 		description = "Enable CAM1 Raspberry Pi Camera v2 (IMX219) pipeline.";
-	};
-
-	fragment@0 {
-		target = <&cam1_rst>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@1 {
-		target = <&cam1_pwr>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@2 {
-		target = <&clk_cam_24m_1>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@3 {
-		target = <&i2c6>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@4 {
-		target = <&imx219_1>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@5 {
-		target = <&dw9817_1>;
-		__overlay__ { status = "disabled"; };
-	};
-
-	fragment@6 {
-		target = <&imx708_1>;
-		__overlay__ { status = "disabled"; };
-	};
-
-	fragment@7 {
-		target = <&csi2_dphy3>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@8 {
-		target = <&mipi4_csi2>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@9 {
-		target = <&rkcif_mipi_lvds4>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@10 {
-		target = <&rkcif_mipi_lvds4_sditf>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@11 {
-		target = <&rkisp1_vir1>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@14 {
-		target = <&rkisp1>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@15 {
-		target = <&isp1_mmu>;
-		__overlay__ { status = "okay"; };
 	};
 };
