@@ -13,7 +13,6 @@
 /dts-v1/;
 
 #include "rk3588-recomputer-common.dtsi"
-#include "rk3588-recomputer-devkit-cam.dtsi"
 
 / {
 	model = "Seeed Studio reComputer RK3588 DevKit";
@@ -599,31 +598,6 @@
 		pinctrl-0 = <&i2s0_mclk>;
 		status = "okay";
 	};
-};
-
-/* camera pipeline: after the cam include so okay beats its disabled */
-&rkcif {
-	status = "okay";
-};
-
-&rkcif_mmu {
-	status = "okay";
-};
-
-&rkisp0 {
-	status = "okay";
-};
-
-&isp0_mmu {
-	status = "okay";
-};
-
-&csi2_dphy0_hw {
-	status = "okay";
-};
-
-&csi2_dphy1_hw {
-	status = "okay";
 };
 
 &spi1 {

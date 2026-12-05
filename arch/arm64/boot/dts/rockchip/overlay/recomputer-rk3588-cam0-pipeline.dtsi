@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* CAM0 pipeline graph (fragment@2/6-10 + rkisp0/isp0_mmu
+ * at 14/15), ISP side rkisp0_vir0.
+ * Consumer defines: CAMX_I2C, CAMX_I2C_MUX (omit if SoC default fits),
+ * CAMX_RX, CAMX_CSI2, CAMX_LVDS, CAMX_SDITF; keeps fragment@0/3/14/15.
+ * Defines CAMX_IDX (label pastes downstream). */
+
+#include "recomputer-rk3588-cam-infra.dtsi"
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+
+#define CAMX_IDX 0
+
+/ {
+	fragment@2 {
+		target = <&CAMX_I2C>;
+
+		__overlay__ {
+			status = "okay";
+#ifdef CAMX_I2C_MUX
+			pinctrl-0 = <&CAMX_I2C_MUX>;
+#endif
+		};
+	};
+
+	fragment@6 {
+		target = <&CAMX_RX>;
+
+		__overlay__ {
+			status = "okay";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					mipi_in_ucam0: endpoint@2 {
+						reg = <2>;
+						remote-endpoint = <&cam0_sensor_out>;
+						data-lanes = <1 2>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					cam0_rx_out: endpoint@0 {
+						reg = <0>;
+						remote-endpoint = <&cam0_csi2_in>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@7 {
+		target = <&CAMX_CSI2>;
+
+		__overlay__ {
+			status = "okay";
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@0 {
+					reg = <0>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					cam0_csi2_in: endpoint@1 {
+						reg = <1>;
+						remote-endpoint = <&cam0_rx_out>;
+					};
+				};
+
+				port@1 {
+					reg = <1>;
+					#address-cells = <1>;
+					#size-cells = <0>;
+
+					cam0_csi2_out: endpoint@0 {
+						reg = <0>;
+						remote-endpoint = <&cam0_cif_in>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@8 {
+		target = <&CAMX_LVDS>;
+
+		__overlay__ {
+			status = "okay";
+
+			port {
+				cam0_cif_in: endpoint {
+					remote-endpoint = <&cam0_csi2_out>;
+				};
+			};
+		};
+	};
+
+	fragment@9 {
+		target = <&CAMX_SDITF>;
+
+		__overlay__ {
+			status = "okay";
+
+			port {
+				cam0_sditf_ep: endpoint {
+					remote-endpoint = <&cam0_isp>;
+				};
+			};
+		};
+	};
+
+	fragment@10 {
+		target = <&rkisp0_vir0>;
+
+		__overlay__ {
+			status = "okay";
+
+			port {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				cam0_isp: endpoint@0 {
+					reg = <0>;
+					remote-endpoint = <&cam0_sditf_ep>;
+				};
+			};
+		};
+	};
+
+	fragment@11 {
+		target = <&rkcif_mipi_lvds2>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@14 {
+		target = <&rkisp0>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@15 {
+		target = <&isp0_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+};
