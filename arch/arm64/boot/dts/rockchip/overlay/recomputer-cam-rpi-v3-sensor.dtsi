@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* RPi camera v3 sensor (fragment@3): IMX708 + VCM; chains the supplies
+ * (fragment@0). Consumer defines: the supplies macros, CAMX_I2C
+ * (pipeline), CAMX_IDX, and one power shape: CAMX_PWR_RAIL (sensor off
+ * the power rail) or CAMX_RESET_GPIO (reset-gpios). Optional:
+ * CAMX_VCM_COMPAT (default dw9800w), CAMX_FACING (default front). */
+
+#include "recomputer-cam-supplies.dtsi"
+
+#define CAT(a,b) a##b
+#define XCAT(a,b) CAT(a,b)
+#define CAMX_RST XCAT(XCAT(cam, CAMX_IDX), _rst)
+#define CAMX_PWR XCAT(XCAT(cam, CAMX_IDX), _pwr)
+#define CAMX_24M CAMX_CLK
+/ {
+	fragment@3 {
+		target = <&CAMX_I2C>;
+
+		__overlay__ {
+			XCAT(dw9817_, CAMX_IDX): dw9817@c {
+				compatible = "dongwoon,dw9800w";
+				reg = <0x0c>;
+				VDD-supply = <&CAMX_RST>;
+#ifdef CAMX_PWR_RAIL
+				power-supply = <&CAMX_PWR>;
+#endif
+				rockchip,camera-module-index = <CAMX_IDX>;
+				rockchip,vcm-start-current = <10>;
+				rockchip,vcm-rated-current = <85>;
+				rockchip,vcm-step-mode = <5>;
+				rockchip,camera-module-facing = "back";
+			};
+
+			XCAT(imx708_, CAMX_IDX): imx708@1a {
+				compatible = "sony,imx708";
+				reg = <0x1a>;
+				clocks = <&CAMX_24M>;
+				clock-names = "xclk";
+#ifdef CAMX_PWR_RAIL
+				vana1-supply = <&CAMX_PWR>;
+#endif
+#ifdef CAMX_RESET_GPIO
+				reset-gpios = <&CAMX_RESET_GPIO>;
+#endif
+				pinctrl-names = "default";
+				rockchip,camera-module-index = <CAMX_IDX>;
+				rockchip,camera-module-facing = "front";
+				rockchip,camera-module-name = "rpi-camera-v3";
+				rockchip,camera-module-lens-name = "default";
+				lens-focus = <&XCAT(dw9817_, CAMX_IDX)>;
+
+				port {
+					XCAT(XCAT(cam, CAMX_IDX), _sensor_out): endpoint {
+						remote-endpoint = <&XCAT(mipi_in_ucam, CAMX_IDX)>;
+						data-lanes = <1 2>;
+						link-frequencies = /bits/ 64 <450000000>;
+					};
+				};
+			};
+		};
+	};
+};

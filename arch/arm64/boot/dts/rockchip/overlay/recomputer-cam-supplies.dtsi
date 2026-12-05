@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* CAM supplies and clock (fragment@0), parameterized per board/SoC.
+ * Consumer defines: CAMX_IDX, CAMX_RST_NODE, CAMX_CLK(+CAMX_CLK_NODE),
+ * CAMX_PWR_GPIO(+CAMX_PWR_NODE, omit = no power rail),
+ * CAMX_RST_GPIO (omit = gpio-less rail), CAMX_RST_NAME (default camX_rst). */
+
+#include <dt-bindings/gpio/gpio.h>
+
+#define CAT(a,b) a##b
+#define XCAT(a,b) CAT(a,b)
+#define STR_(x) #x
+#define STR(x) STR_(x)
+#ifndef CAMX_RST_NAME
+#define CAMX_RST_NAME STR(XCAT(XCAT(cam, CAMX_IDX), _rst))
+#endif
+/ {
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+#ifdef CAMX_PWR_GPIO
+			XCAT(XCAT(cam, CAMX_IDX), _pwr): CAMX_PWR_NODE {
+				compatible = "regulator-fixed";
+				regulator-name = STR(XCAT(XCAT(cam, CAMX_IDX), _pwr));
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				enable-active-high;
+				gpio = <&CAMX_PWR_GPIO>;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+#endif
+
+			XCAT(XCAT(cam, CAMX_IDX), _rst): CAMX_RST_NODE {
+				compatible = "regulator-fixed";
+				regulator-name = CAMX_RST_NAME;
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+#ifdef CAMX_RST_GPIO
+				enable-active-high;
+				gpio = <&CAMX_RST_GPIO>;
+				regulator-boot-on;
+#endif
+				regulator-always-on;
+			};
+
+			CAMX_CLK: CAMX_CLK_NODE {
+				compatible = "fixed-clock";
+				clock-frequency = <24000000>;
+				clock-output-names = STR(CAMX_CLK);
+				#clock-cells = <0>;
+			};
+		};
+	};
+};

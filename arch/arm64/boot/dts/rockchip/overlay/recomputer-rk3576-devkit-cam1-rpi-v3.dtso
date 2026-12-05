@@ -1,27 +1,37 @@
 /dts-v1/;
 /plugin/;
 
-#include "recomputer-rk3576-devkit-cam1-rpi-v2.dtso"
+/* devkit CAM1: I2C2 (SoC default mux), MIPI RX via DPHY0. */
+
+/* pipeline: I2C bus + MIPI chain */
+#define CAMX_I2C i2c2
+#define CAMX_RX csi2_dphy0
+#define CAMX_CSI2 mipi1_csi2
+#define CAMX_LVDS rkcif_mipi_lvds1
+#define CAMX_SDITF rkcif_mipi_lvds1_sditf
+
+/* power rails */
+#define CAMX_PWR_GPIO gpio1 RK_PD1 GPIO_ACTIVE_HIGH
+#define CAMX_PWR_NODE cam1-pwr
+#define CAMX_RST_GPIO gpio1 RK_PD0 GPIO_ACTIVE_HIGH
+#define CAMX_RST_NODE cam1-rst
+
+/* 24M clock */
+#define CAMX_CLK clk_cam_24m_1
+#define CAMX_CLK_NODE external-camera-clock-24m-1
+
+/* v3 shape: sensor powered by the rail */
+#define CAMX_PWR_RAIL
+
+#include "recomputer-rk3576-cam1-pipeline.dtsi"
+#include "recomputer-cam-rpi-v3-sensor.dtsi"
 
 / {
 	metadata {
 		title = "Enable reComputer RK3576 DevKit CAM1 RPi Camera v3";
+		compatible = "seeed,recomputer-rk3576-devkit";
+		category = "camera";
+		exclusive = "recomputer-rk3576-cam1";
 		description = "Enable CAM1 Raspberry Pi Camera v3 (IMX708) pipeline.";
-	};
-
-	/* v2 enables imx219; re-declare the sensor fragments to swap in imx708 + dw9817. */
-	fragment@3 {
-		target = <&imx219_1>;
-		__overlay__ { status = "disabled"; };
-	};
-
-	fragment@4 {
-		target = <&dw9817_1>;
-		__overlay__ { status = "okay"; };
-	};
-
-	fragment@5 {
-		target = <&imx708_1>;
-		__overlay__ { status = "okay"; };
 	};
 };

@@ -371,6 +371,8 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	recomputer-rk3576-devkit-cam1-rpi-v3.dtbo \
 	recomputer-rk3576-devkit-dp-4k.dtbo \
 	recomputer-rk3576-industrial-halow-wifi.dtbo \
+	recomputer-rk3576-module-cam0-rpi-v3.dtbo \
+	recomputer-rk3576-module-cam1-rpi-v3.dtbo \
 	recomputer-rk3588-devkit-40pin-i2c3.dtbo \
 	recomputer-rk3588-devkit-40pin-pwm0_m1.dtbo \
 	recomputer-rk3588-devkit-40pin-pwm14.dtbo \

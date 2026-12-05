@@ -12,7 +12,6 @@
 /dts-v1/;
 
 #include "rk3576-recomputer-common.dtsi"
-#include "rk3576-recomputer-devkit-cam.dtsi"
 
 / {
 	model = "Seeed Studio reComputer RK3576 DevKit";
