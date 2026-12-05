@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* RPi camera v2 sensor (fragment@3): IMX219; chains the supplies (fragment@0).
+ * Consumer defines: the supplies macros plus CAMX_I2C (pipeline) and CAMX_IDX. */
+
+#include "recomputer-cam-supplies.dtsi"
+
+#define CAT(a,b) a##b
+#define XCAT(a,b) CAT(a,b)
+#define CAMX_PWR XCAT(XCAT(cam, CAMX_IDX), _pwr)
+#define CAMX_24M CAMX_CLK
+/ {
+	fragment@3 {
+		target = <&CAMX_I2C>;
+
+		__overlay__ {
+			XCAT(imx219_, CAMX_IDX): imx219@10 {
+				compatible = "sony,imx219";
+				reg = <0x10>;
+				clocks = <&CAMX_24M>;
+				clock-names = "xvclk";
+				vana-supply = <&CAMX_PWR>;
+				rockchip,camera-module-index = <CAMX_IDX>;
+				rockchip,camera-module-facing = "back";
+				rockchip,camera-module-name = "rpi-camera-v2";
+				rockchip,camera-module-lens-name = "default";
+
+				port {
+					XCAT(XCAT(cam, CAMX_IDX), _sensor_out): endpoint {
+						remote-endpoint = <&XCAT(mipi_in_ucam, CAMX_IDX)>;
+						data-lanes = <1 2>;
+					};
+				};
+			};
+		};
+	};
+};
