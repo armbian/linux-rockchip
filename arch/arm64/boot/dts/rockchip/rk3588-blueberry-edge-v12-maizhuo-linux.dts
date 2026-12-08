@@ -42,3 +42,8 @@
 		wakeup-source;
 	};
 };
+
+&sdhci {
+	/* HS400 TX DLL tap 0x2: the RK3588 default 0x9 fails every eMMC write on this board */
+	clk-phase-mmc-hs400 = <45 22>;
+};
