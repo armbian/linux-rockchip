@@ -29,6 +29,8 @@
 					XCAT(XCAT(cam, CAMX_IDX), _sensor_out): endpoint {
 						remote-endpoint = <&XCAT(mipi_in_ucam, CAMX_IDX)>;
 						data-lanes = <1 2>;
+						/* required by the imx219 driver's check_hwcfg */
+						link-frequencies = /bits/ 64 <456000000>;
 					};
 				};
 			};
