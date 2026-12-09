@@ -102,30 +102,35 @@
 		};
 	};
 
+	/*
+	 * Fan curve "balanced" (the default): low speed (120/255) from 50 C,
+	 * full speed at 75 C. The lckfb-tspi-4m-fan-quiet and
+	 * lckfb-tspi-4m-fan-performance overlays replace rockchip,temp-trips.
+	 *
+	 * The vendor pwm-fan driver maps the temperature straight to the
+	 * highest trip reached, with no hysteresis. The only damping is the
+	 * Rockchip system monitor's, which ignores drops of 2 C or less, so
+	 * the trips are spaced at least 2 C apart and the first step is a low
+	 * speed. Not yet measured on the board.
+	 */
 	fan: pwm-fan {
 		compatible = "pwm-fan";
 		#cooling-cells = <2>;
 		pwms = <&pwm11 0 50000 0>;
-		cooling-levels = <
-			0 50 100 120 150 170 180 200
-			205 210 215 220 225 230 235 240
-			245 250 251 252 253 254 255
-		>;
+		cooling-levels = <0 120 135 150 165 180 195 210 225 240 255>;
 
+		/* temperature (millicelsius), cooling level */
 		rockchip,temp-trips = <
-			38000	8
-			48000	9
-			50000	10
-			52000	11
-			54000	12
-			56000	13
-			58000	14
-			60000	15
-			62000	16
-			64000	17
-			66000	18
-			68000	19
-			70000	20
+			50000	1
+			53000	2
+			55000	3
+			58000	4
+			60000	5
+			63000	6
+			65000	7
+			68000	8
+			70000	9
+			75000	10
 		>;
 	};
 
