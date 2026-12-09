@@ -401,6 +401,12 @@
 		reset-gpios = <&gpio1 RK_PA7 GPIO_ACTIVE_LOW>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&dsi0_touch_int>;
+		/*
+		 * The panel is mounted rotated (rotation = <270>); this maps
+		 * the touch axes to the rotated picture.
+		 */
+		touchscreen-swapped-x-y;
+		touchscreen-inverted-y;
 	};
 };
 
