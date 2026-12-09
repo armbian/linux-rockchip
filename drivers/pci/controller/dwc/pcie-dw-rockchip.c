@@ -138,6 +138,7 @@ struct rk_pcie {
 	bool				is_signal_test;
 	bool				bifurcation;
 	bool				supports_clkreq;
+	bool				link_training_failed;
 	bool				slot_pluggable;
 	struct gpio_hotplug_slot	hp_slot;
 	bool				hp_no_link;
@@ -475,9 +476,12 @@ static int rk_pcie_establish_link(struct dw_pcie *pci)
 	if (rk_pcie->slot_pluggable) {
 		rk_pcie->hp_no_link = true;
 		return 0;
-	} else {
-		return rk_pcie->is_signal_test == true ? 0 : -EINVAL;
 	}
+
+	if (rk_pcie->is_signal_test)
+		return 0;
+	rk_pcie->link_training_failed = true;
+	return -EINVAL;
 }
 
 static void rk_pcie_stop_link(struct dw_pcie *pci)
@@ -1770,6 +1774,12 @@ unconfig_hardware_io:
 	 * which may hung the system because of unable to disable its genpd attached.
 	 */
 	rk_pcie_hardware_io_unconfig(rk_pcie);
+
+	/* A USB-only card may still need PERST# released on a powered slot. */
+	if (rk_pcie->link_training_failed &&
+	    device_property_read_bool(dev, "rockchip,keep-perst-deasserted-on-link-failure"))
+		gpiod_set_value_cansleep(rk_pcie->rst_gpio, 1);
+
 	pm_runtime_put(dev);
 	pm_runtime_disable(dev);
 release_driver:
