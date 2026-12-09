@@ -358,12 +358,6 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3568-w1-gpio3-a5.dtbo \
 	rk3568-w1-gpio3-d1.dtbo \
 	recomputer-rk3576-devkit-raspi-7inch-touchscreen.dtbo \
-	recomputer-rk3576-devkit-40pin-pwm2-ch6.dtbo \
-	recomputer-rk3576-devkit-40pin-can0.dtbo \
-	recomputer-rk3576-devkit-40pin-can1.dtbo \
-	recomputer-rk3576-devkit-40pin-i2c3.dtbo \
-	recomputer-rk3576-devkit-40pin-uart3.dtbo \
-	recomputer-rk3576-devkit-40pin-uart5.dtbo \
 	recomputer-rk3576-devkit-halow-wifi.dtbo \
 	recomputer-rk3576-devkit-cam0-rpi-v2.dtbo \
 	recomputer-rk3576-devkit-cam0-rpi-v3.dtbo \
@@ -373,12 +367,6 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	recomputer-rk3576-industrial-halow-wifi.dtbo \
 	recomputer-rk3576-module-cam0-rpi-v3.dtbo \
 	recomputer-rk3576-module-cam1-rpi-v3.dtbo \
-	recomputer-rk3588-devkit-40pin-i2c3.dtbo \
-	recomputer-rk3588-devkit-40pin-pwm0_m1.dtbo \
-	recomputer-rk3588-devkit-40pin-pwm14.dtbo \
-	recomputer-rk3588-devkit-40pin-pwm15IR_m3.dtbo \
-	recomputer-rk3588-devkit-40pin-pwm1_m1.dtbo \
-	recomputer-rk3588-devkit-40pin-uart4.dtbo \
 	recomputer-rk3588-devkit-cam0-rpi-v2.dtbo \
 	recomputer-rk3588-devkit-cam0-rpi-v3.dtbo \
 	recomputer-rk3588-devkit-cam1-rpi-v2.dtbo \
