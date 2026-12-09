@@ -429,6 +429,26 @@
 	};
 };
 
+/*
+ * Touch controllers of the MIPI DSI0 (I2C6) and DSI1 (I2C5) screen
+ * connectors. Enabled without a screen so that the attached screen can be
+ * detected before its overlay is loaded; the screen overlays add the
+ * touch controller itself.
+ */
+&i2c5 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c5m2_xfer>;
+	clock-frequency = <400000>;
+	status = "okay";
+};
+
+&i2c6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c6m3_xfer>;
+	clock-frequency = <400000>;
+	status = "okay";
+};
+
 &i2s5_8ch {
 	status = "okay";
 };
