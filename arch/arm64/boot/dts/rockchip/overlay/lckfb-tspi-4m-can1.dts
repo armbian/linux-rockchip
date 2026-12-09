@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/pinctrl/rockchip.h>
+
+&es8388_sound {
+	/* The speaker-enable pin is CAN1 RX in this mode. */
+	spk-con-gpio = <0>;
+};
+
+&hp_det {
+	rockchip,pins = <0 RK_PB2 RK_FUNC_GPIO &pcfg_pull_none>,
+			<1 RK_PD5 RK_FUNC_GPIO &pcfg_pull_down>;
+};
+
+&can1 {
+	status = "okay";
+};
