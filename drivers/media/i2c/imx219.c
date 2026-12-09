@@ -53,15 +53,24 @@
 
 /* Analog gain control */
 #define IMX219_REG_ANALOG_GAIN		CCI_REG8(0x0157)
-#define IMX219_ANA_GAIN_MIN		0
-#define IMX219_ANA_GAIN_MAX		232
+/*
+ * Analogue gain ctrl is in 1/256 fixed-point units (rkaiq convention,
+ * 256 = 1x .. 2816 = 11x); converted to the 0..232 register value in
+ * s_ctrl.
+ */
+#define IMX219_ANA_GAIN_MIN		256
+#define IMX219_ANA_GAIN_MAX		(11 * 256)
 #define IMX219_ANA_GAIN_STEP		1
-#define IMX219_ANA_GAIN_DEFAULT		0x0
+#define IMX219_ANA_GAIN_DEFAULT		(2 * 256)
 
 /* Digital gain control */
 #define IMX219_REG_DIGITAL_GAIN		CCI_REG16(0x0158)
+/*
+ * Digital gain ctrl in 1/256 units, range as the legacy rockchip
+ * driver (256..43663); the sensor register itself tops out at 0xfff.
+ */
 #define IMX219_DGTL_GAIN_MIN		0x0100
-#define IMX219_DGTL_GAIN_MAX		0x0fff
+#define IMX219_DGTL_GAIN_MAX		43663
 #define IMX219_DGTL_GAIN_DEFAULT	0x0100
 #define IMX219_DGTL_GAIN_STEP		1
 
@@ -69,7 +78,11 @@
 #define IMX219_REG_EXPOSURE		CCI_REG16(0x015a)
 #define IMX219_EXPOSURE_MIN		4
 #define IMX219_EXPOSURE_STEP		1
-#define IMX219_EXPOSURE_DEFAULT		0x640
+/*
+ * Legacy rockchip default (1575 lines); the query surface stays
+ * 4..65535 and the sensor-side limit is applied at write time.
+ */
+#define IMX219_EXPOSURE_DEFAULT		1575
 #define IMX219_EXPOSURE_MAX		65535
 
 /* V_TIMING internal */
@@ -255,10 +268,14 @@ static const int imx219_test_pattern_val[] = {
 
 /* regulator supplies */
 static const char * const imx219_supply_name[] = {
-	/* Supplies can be enabled in any order */
-	"VANA",  /* Analog (2.8V) supply */
-	"VDIG",  /* Digital Core (1.8V) supply */
-	"VDDL",  /* IF (1.2V) supply */
+	/*
+	 * Supplies can be enabled in any order. Names are lowercased to
+	 * match the rockchip devkit DT, which wires the analog supply to
+	 * the switchable camera power rail (vana-supply = camX_pwr).
+	 */
+	"vana",  /* Analog (2.8V) supply */
+	"vdig",  /* Digital Core (1.8V) supply */
+	"vddl",  /* IF (1.2V) supply */
 };
 
 #define IMX219_NUM_SUPPLIES ARRAY_SIZE(imx219_supply_name)
@@ -355,6 +372,8 @@ struct imx219 {
 	struct v4l2_ctrl *pixel_rate;
 	struct v4l2_ctrl *link_freq;
 	struct v4l2_ctrl *exposure;
+	struct v4l2_ctrl *analogue_gain;
+	struct v4l2_ctrl *digital_gain;
 	struct v4l2_ctrl *vflip;
 	struct v4l2_ctrl *hflip;
 	struct v4l2_ctrl *vblank;
@@ -367,6 +386,9 @@ struct imx219 {
 	const char *module_facing;
 	const char *module_name;
 	const char *len_name;
+
+	/* rockchip s_power bridge state */
+	bool power_on;
 };
 
 static inline struct imx219 *to_imx219(struct v4l2_subdev *_sd)
@@ -396,6 +418,41 @@ static u32 imx219_get_format_code(struct imx219 *imx219, u32 code)
  * Controls
  */
 
+/* Split a combined 1/256-unit gain into the analogue (capped at 2728)
+ * and digital parts the sensor gain registers take. */
+static void imx219_split_gain(u32 gain, u32 *again, u32 *dgain)
+{
+	u32 a = gain, d = 256;
+
+	if (a < 256)
+		a = 256;
+	if (a > 43663)
+		a = 43663;
+	if (a > 2728) {
+		d = a * 256 / 2728;
+		a = 2728;
+	}
+	if (d > 4095)
+		d = 4095;
+
+	*again = a;
+	*dgain = d;
+}
+
+/*
+ * Keep the separate gain controls coherent with a combined GAIN write:
+ * ctrl values are replayed at stream start in creation order, so stale
+ * separate-control values would otherwise stomp a queued GAIN.
+ */
+static void imx219_sync_gain_ctrls(struct imx219 *imx219, u32 gain)
+{
+	u32 again, dgain;
+
+	imx219_split_gain(gain, &again, &dgain);
+	__v4l2_ctrl_s_ctrl(imx219->analogue_gain, again);
+	__v4l2_ctrl_s_ctrl(imx219->digital_gain, dgain);
+}
+
 static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 {
 	struct imx219 *imx219 =
@@ -408,38 +465,65 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 	state = v4l2_subdev_get_locked_active_state(&imx219->sd);
 	format = v4l2_subdev_state_get_format(state, 0);
 
-	if (ctrl->id == V4L2_CID_VBLANK) {
-		int exposure_max, exposure_def;
-
-		/* Update max exposure while meeting expected vblanking */
-		exposure_max = format->height + ctrl->val - 4;
-		exposure_def = (exposure_max < IMX219_EXPOSURE_DEFAULT) ?
-			exposure_max : IMX219_EXPOSURE_DEFAULT;
-		__v4l2_ctrl_modify_range(imx219->exposure,
-					 imx219->exposure->minimum,
-					 exposure_max, imx219->exposure->step,
-					 exposure_def);
-	}
+	/*
+	 * VBLANK no longer shrinks the exposure ctrl range: keep the
+	 * legacy query surface static for rkaiq and clamp at write time.
+	 */
 
 	/*
 	 * Applying V4L2 control value only happens
 	 * when power is up for streaming
 	 */
-	if (pm_runtime_get_if_in_use(&client->dev) == 0)
+	if (pm_runtime_get_if_in_use(&client->dev) == 0) {
+		/*
+		 * GAIN writes must still update the separate gain controls:
+		 * ctrl values are replayed at stream start in creation
+		 * order, and stale separate-control defaults would stomp a
+		 * queued combined GAIN (and vice versa).
+		 */
+		if (ctrl->id == V4L2_CID_GAIN)
+			imx219_sync_gain_ctrls(imx219, ctrl->val);
 		return 0;
+	}
 
 	switch (ctrl->id) {
 	case V4L2_CID_ANALOGUE_GAIN:
+		/* ctrl in 1/256 units -> reg = 256 - 256*256/gain */
 		cci_write(imx219->regmap, IMX219_REG_ANALOG_GAIN,
-			  ctrl->val, &ret);
+			  min(256 - 256 * 256 / ctrl->val, 232), &ret);
 		break;
-	case V4L2_CID_EXPOSURE:
-		cci_write(imx219->regmap, IMX219_REG_EXPOSURE,
-			  ctrl->val, &ret);
+	case V4L2_CID_GAIN: {
+		/*
+		 * Combined gain in 1/256 units (rkaiq drives this one):
+		 * split into analogue (up to 2728 = 10.66x) and digital
+		 * (remainder), both written so they take effect in the
+		 * same frame bank. The separate gain controls are updated
+		 * to the split result so both interfaces stay coherent.
+		 */
+		u32 again, dgain;
+
+		imx219_split_gain(ctrl->val, &again, &dgain);
+
+		cci_write(imx219->regmap, IMX219_REG_ANALOG_GAIN,
+			  min(256 - 256 * 256 / again, 232), &ret);
+		if (!ret)
+			cci_write(imx219->regmap, IMX219_REG_DIGITAL_GAIN,
+				  min(dgain, 4095), &ret);
+		imx219_sync_gain_ctrls(imx219, ctrl->val);
 		break;
+	}
+	case V4L2_CID_EXPOSURE: {
+		int exp = ctrl->val;
+		int max = format->height + imx219->vblank->val - 4;
+
+		if (exp > max)
+			exp = max;
+		cci_write(imx219->regmap, IMX219_REG_EXPOSURE, exp, &ret);
+		break;
+	}
 	case V4L2_CID_DIGITAL_GAIN:
 		cci_write(imx219->regmap, IMX219_REG_DIGITAL_GAIN,
-			  ctrl->val, &ret);
+			  min(ctrl->val, 0x0fff), &ret);
 		break;
 	case V4L2_CID_TEST_PATTERN:
 		cci_write(imx219->regmap, IMX219_REG_TEST_PATTERN,
@@ -499,7 +583,7 @@ static int imx219_init_controls(struct imx219 *imx219)
 	const struct imx219_mode *mode = &supported_modes[0];
 	struct v4l2_ctrl_handler *ctrl_hdlr;
 	struct v4l2_fwnode_device_properties props;
-	int exposure_max, exposure_def, hblank;
+	int hblank;
 	int i, ret;
 
 	ctrl_hdlr = &imx219->ctrl_handler;
@@ -524,9 +608,17 @@ static int imx219_init_controls(struct imx219 *imx219)
 		imx219->link_freq->flags |= V4L2_CTRL_FLAG_READ_ONLY;
 
 	/* Initial vblank/hblank/exposure parameters based on current mode */
+	/*
+	 * VBLANK is pinned (min == max, legacy rockchip semantics):
+	 * rkaiq squeezes it to the minimum when writable, which pushes
+	 * VTS below the readout requirement and the sensor drops the
+	 * last lines of every frame (rkcif: "size err", measured
+	 * 2454 vs expected 2464 lines on the 8MP mode).
+	 */
 	imx219->vblank = v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops,
-					   V4L2_CID_VBLANK, IMX219_VBLANK_MIN,
-					   IMX219_VTS_MAX - mode->height, 1,
+					   V4L2_CID_VBLANK,
+					   mode->vts_def - mode->height,
+					   mode->vts_def - mode->height, 1,
 					   mode->vts_def - mode->height);
 	hblank = IMX219_PPL_DEFAULT - mode->width;
 	imx219->hblank = v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops,
@@ -534,22 +626,46 @@ static int imx219_init_controls(struct imx219 *imx219)
 					   1, hblank);
 	if (imx219->hblank)
 		imx219->hblank->flags |= V4L2_CTRL_FLAG_READ_ONLY;
-	exposure_max = mode->vts_def - 4;
-	exposure_def = (exposure_max < IMX219_EXPOSURE_DEFAULT) ?
-		exposure_max : IMX219_EXPOSURE_DEFAULT;
+	/*
+	 * Exposure ctrl keeps the legacy rockchip query surface
+	 * (4..65535, default 1575): rkaiq plans long exposures against
+	 * the declared maximum and treats -ERANGE as an AEC failure.
+	 * The sensor-side limit (frame_length_lines - 4) is applied at
+	 * write time in s_ctrl.
+	 */
 	imx219->exposure = v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops,
 					     V4L2_CID_EXPOSURE,
-					     IMX219_EXPOSURE_MIN, exposure_max,
+					     IMX219_EXPOSURE_MIN,
+					     IMX219_EXPOSURE_MAX,
 					     IMX219_EXPOSURE_STEP,
-					     exposure_def);
+					     IMX219_EXPOSURE_DEFAULT);
 
-	v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops, V4L2_CID_ANALOGUE_GAIN,
-			  IMX219_ANA_GAIN_MIN, IMX219_ANA_GAIN_MAX,
-			  IMX219_ANA_GAIN_STEP, IMX219_ANA_GAIN_DEFAULT);
-
-	v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops, V4L2_CID_DIGITAL_GAIN,
+	/*
+	 * Combined total gain in 1/256 units, rkaiq-facing (legacy rockchip
+	 * convention: the driver splits it into analogue/digital). It must
+	 * be created BEFORE the separate gain controls: ctrl handlers
+	 * replay writable controls in creation order, so with GAIN created
+	 * last its default (256 = 1x) overwrote whatever ANALOGUE_GAIN /
+	 * DIGITAL_GAIN had queued at every stream start (measured reg
+	 * 0x0157 = 0x00 with analogue_gain=2048 queued, should be 0xe0).
+	 */
+	v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops, V4L2_CID_GAIN,
 			  IMX219_DGTL_GAIN_MIN, IMX219_DGTL_GAIN_MAX,
-			  IMX219_DGTL_GAIN_STEP, IMX219_DGTL_GAIN_DEFAULT);
+			  1, IMX219_DGTL_GAIN_DEFAULT);
+
+	imx219->analogue_gain = v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops,
+						  V4L2_CID_ANALOGUE_GAIN,
+						  IMX219_ANA_GAIN_MIN,
+						  IMX219_ANA_GAIN_MAX,
+						  IMX219_ANA_GAIN_STEP,
+						  IMX219_ANA_GAIN_DEFAULT);
+
+	imx219->digital_gain = v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops,
+						 V4L2_CID_DIGITAL_GAIN,
+						 IMX219_DGTL_GAIN_MIN,
+						 IMX219_DGTL_GAIN_MAX,
+						 IMX219_DGTL_GAIN_STEP,
+						 IMX219_DGTL_GAIN_DEFAULT);
 
 	imx219->hflip = v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops,
 					  V4L2_CID_HFLIP, 0, 1, 1, 0);
@@ -879,24 +995,19 @@ static int imx219_set_pad_format(struct v4l2_subdev *sd,
 	crop->top = (IMX219_NATIVE_HEIGHT - crop->height) / 2;
 
 	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE) {
-		int exposure_max;
-		int exposure_def;
 		int hblank;
 
-		/* Update limits and set FPS to default */
-		__v4l2_ctrl_modify_range(imx219->vblank, IMX219_VBLANK_MIN,
-					 IMX219_VTS_MAX - mode->height, 1,
+		/*
+		 * Keep VBLANK pinned per-mode (see imx219_init_controls);
+		 * the exposure ctrl range stays static, the sensor-side
+		 * limit is applied at write time in s_ctrl.
+		 */
+		__v4l2_ctrl_modify_range(imx219->vblank,
+					 mode->vts_def - mode->height,
+					 mode->vts_def - mode->height, 1,
 					 mode->vts_def - mode->height);
 		__v4l2_ctrl_s_ctrl(imx219->vblank,
 				   mode->vts_def - mode->height);
-		/* Update max exposure while meeting expected vblanking */
-		exposure_max = mode->vts_def - 4;
-		exposure_def = (exposure_max < IMX219_EXPOSURE_DEFAULT) ?
-			exposure_max : IMX219_EXPOSURE_DEFAULT;
-		__v4l2_ctrl_modify_range(imx219->exposure,
-					 imx219->exposure->minimum,
-					 exposure_max, imx219->exposure->step,
-					 exposure_def);
 		/*
 		 * Currently PPL is fixed to IMX219_PPL_DEFAULT, so hblank
 		 * depends on mode->width only, and is not changeble in any
@@ -908,37 +1019,6 @@ static int imx219_set_pad_format(struct v4l2_subdev *sd,
 	}
 
 	return 0;
-}
-
-static int imx219_get_selection(struct v4l2_subdev *sd,
-				struct v4l2_subdev_state *state,
-				struct v4l2_subdev_selection *sel)
-{
-	switch (sel->target) {
-	case V4L2_SEL_TGT_CROP: {
-		sel->r = *v4l2_subdev_state_get_crop(state, 0);
-		return 0;
-	}
-
-	case V4L2_SEL_TGT_NATIVE_SIZE:
-		sel->r.top = 0;
-		sel->r.left = 0;
-		sel->r.width = IMX219_NATIVE_WIDTH;
-		sel->r.height = IMX219_NATIVE_HEIGHT;
-
-		return 0;
-
-	case V4L2_SEL_TGT_CROP_DEFAULT:
-	case V4L2_SEL_TGT_CROP_BOUNDS:
-		sel->r.top = IMX219_PIXEL_ARRAY_TOP;
-		sel->r.left = IMX219_PIXEL_ARRAY_LEFT;
-		sel->r.width = IMX219_PIXEL_ARRAY_WIDTH;
-		sel->r.height = IMX219_PIXEL_ARRAY_HEIGHT;
-
-		return 0;
-	}
-
-	return -EINVAL;
 }
 
 static int imx219_init_state(struct v4l2_subdev *sd,
@@ -957,6 +1037,41 @@ static int imx219_init_state(struct v4l2_subdev *sd,
 	imx219_set_pad_format(sd, state, &fmt);
 
 	return 0;
+}
+
+/*
+ * The rkcif/rkisp pipeline powers the sensor through the core s_power
+ * op (rkcif_sensor_set_power() and v4l2_pipeline_pm_get() call it on
+ * the terminal sensor). Bridge it onto the runtime PM power state,
+ * like the vendor sensor drivers do.
+ */
+static int imx219_s_power(struct v4l2_subdev *sd, int on)
+{
+	struct imx219 *imx219 = to_imx219(sd);
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+	int ret = 0;
+
+	mutex_lock(imx219->sd.state_lock);
+
+	if (imx219->power_on == !!on)
+		goto unlock;
+
+	if (on) {
+		ret = pm_runtime_get_sync(&client->dev);
+		if (ret < 0) {
+			pm_runtime_put_noidle(&client->dev);
+			goto unlock;
+		}
+		imx219->power_on = true;
+	} else {
+		pm_runtime_put(&client->dev);
+		imx219->power_on = false;
+	}
+
+unlock:
+	mutex_unlock(imx219->sd.state_lock);
+
+	return ret;
 }
 
 static void imx219_get_module_inf(struct imx219 *imx219, struct rkmodule_inf *inf)
@@ -1000,6 +1115,7 @@ static int imx219_g_input_status(struct v4l2_subdev *sd, u32 *status)
 static const struct v4l2_subdev_core_ops imx219_core_ops = {
 	.subscribe_event = v4l2_ctrl_subdev_subscribe_event,
 	.unsubscribe_event = v4l2_event_subdev_unsubscribe,
+	.s_power = imx219_s_power,
 	.ioctl = imx219_ioctl,
 };
 
@@ -1008,12 +1124,82 @@ static const struct v4l2_subdev_video_ops imx219_video_ops = {
 	.g_input_status = imx219_g_input_status,
 };
 
+/*
+ * fps = pixel_rate / (HTS * VTS); keep it as an exact fraction.
+ * HTS is fixed to PPL_DEFAULT (LINE_LENGTH_A in the common regs) and
+ * the denominator follows the lane count (the 4-lane PLL doubles the
+ * pixel rate). Shared with enum_frame_interval.
+ */
+static void imx219_fill_frame_interval(struct imx219 *imx219, u64 vts,
+				       struct v4l2_fract *interval)
+{
+	interval->numerator = IMX219_PPL_DEFAULT * vts;
+	interval->denominator = imx219_get_pixel_rate(imx219);
+}
+
+static int imx219_g_frame_interval(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_state *state,
+				   struct v4l2_subdev_frame_interval *fi)
+{
+	struct imx219 *imx219 = to_imx219(sd);
+	const struct v4l2_mbus_framefmt *format;
+
+	format = v4l2_subdev_state_get_format(state, 0);
+	imx219_fill_frame_interval(imx219,
+				   format->height + imx219->vblank->val,
+				   &fi->interval);
+
+	return 0;
+}
+
+static int imx219_enum_frame_interval(struct v4l2_subdev *sd,
+				      struct v4l2_subdev_state *state,
+				      struct v4l2_subdev_frame_interval_enum *fie)
+{
+	struct imx219 *imx219 = to_imx219(sd);
+	unsigned int i;
+
+	if (fie->index >= ARRAY_SIZE(supported_modes))
+		return -EINVAL;
+
+	/*
+	 * Intervals are identical across the supported mbus codes and
+	 * fie->code is an input per the ioctl contract: preserve a
+	 * supported request (e.g. RAW8) instead of overwriting it with
+	 * the RAW10 default, and only normalize callers that pass an
+	 * unset/unsupported code.
+	 */
+	for (i = 0; i < ARRAY_SIZE(imx219_mbus_formats); i++)
+		if (imx219_mbus_formats[i] == fie->code)
+			break;
+	if (i == ARRAY_SIZE(imx219_mbus_formats))
+		fie->code = MEDIA_BUS_FMT_SRGGB10_1X10;
+
+	fie->width = supported_modes[fie->index].width;
+	fie->height = supported_modes[fie->index].height;
+	imx219_fill_frame_interval(imx219,
+				   supported_modes[fie->index].vts_def,
+				   &fie->interval);
+
+	return 0;
+}
+
+/*
+ * get_selection is deliberately not implemented. rkcif interprets a
+ * sensor CROP_BOUNDS rectangle in output coordinates (left + width must
+ * fit within the get_fmt size), while the V4L2 selection API reports
+ * array coordinates ((8,8)+3280x2464 for the active area), which makes
+ * rkcif_sanity_check_fmt() reject the stream ("crop size is bigger than
+ * input"). This stack expects no sensor-side selection support; the
+ * vendor imx708 disables it the same way.
+ */
 static const struct v4l2_subdev_pad_ops imx219_pad_ops = {
 	.enum_mbus_code = imx219_enum_mbus_code,
 	.get_fmt = v4l2_subdev_get_fmt,
 	.set_fmt = imx219_set_pad_format,
-	.get_selection = imx219_get_selection,
 	.enum_frame_size = imx219_enum_frame_size,
+	.enum_frame_interval = imx219_enum_frame_interval,
+	.get_frame_interval = imx219_g_frame_interval,
 	.get_mbus_config = imx219_g_mbus_config,
 };
 
@@ -1298,6 +1484,16 @@ static int imx219_probe(struct i2c_client *client)
 
 	pm_runtime_set_active(dev);
 	pm_runtime_enable(dev);
+
+	/* rockchip module naming convention, e.g. "m00_b_imx219 7-0010" */
+	{
+		char facing = strcmp(imx219->module_facing, "back") ?
+			      'f' : 'b';
+
+		snprintf(imx219->sd.name, sizeof(imx219->sd.name),
+			 "m%02d_%c_%s %s", imx219->module_index, facing,
+			 "imx219", dev_name(dev));
+	}
 
 	ret = v4l2_async_register_subdev_sensor(&imx219->sd);
 	if (ret < 0) {
