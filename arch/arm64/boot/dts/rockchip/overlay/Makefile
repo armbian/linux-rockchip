@@ -147,6 +147,10 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	lckfb-tspi-4m-csi2-imx415.dtbo \
 	lckfb-tspi-4m-csi3-imx415.dtbo \
 	lckfb-tspi-4m-dp0-8k.dtbo \
+	lckfb-tspi-4m-dsi0-c41409463.dtbo \
+	lckfb-tspi-4m-dsi0-c42388916.dtbo \
+	lckfb-tspi-4m-dsi1-c41409463.dtbo \
+	lckfb-tspi-4m-dsi1-c42388916.dtbo \
 	lckfb-tspi-4m-hdmi0-8k.dtbo \
 	lckfb-tspi-4m-hdmi1-8k.dtbo \
 	lckfb-tspi-4m-msata.dtbo \
