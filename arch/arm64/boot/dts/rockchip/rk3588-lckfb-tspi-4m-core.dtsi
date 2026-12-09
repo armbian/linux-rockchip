@@ -254,11 +254,6 @@
 		io-channels = <&saradc 4>;
 	};
 
-	wireless_bluetooth: wireless-bluetooth {
-		compatible = "bluetooth-platdata";
-		status = "okay";
-	};
-
 	wireless_wlan: wireless-wlan {
 		compatible = "wlan-platdata";
 		wifi_chip_type = "rtl8852be";
@@ -677,6 +672,8 @@
 
 &pcie3x4 {
 	reset-gpios = <&gpio0 RK_PD0 GPIO_ACTIVE_HIGH>;
+	/* Some NVMe drives miss the first link training with the default delay. */
+	rockchip,perst-inactive-ms = <500>;
 	vpcie3v3-supply = <&vcc3v3_pcie30>;
 	pinctrl-names = "default";
 	pinctrl-0 = <&pcie30x4_clkreqn_m1>;
