@@ -19,18 +19,23 @@ properties:
     maxItems: 1
 
   clocks:
+    minItems: 3
     items:
       - description: phy ref clock.
       - description: phy pcs immortal clock.
       - description: phy peripheral clock.
+      - description: USB2 PHY UTMI clock.
 
   clock-names:
+    minItems: 3
     items:
       - const: refclk
       - const: immortal
       - const: pclk
+      - const: utmi
 
   resets:
+    items:
       - description: phy init reset.
       - description: phy cmn reset.
       - description: phy lane reset.
@@ -38,6 +43,7 @@ properties:
       - description: phy pma apb reset.
 
   reset-names:
+    items:
       - const: init
       - const: cmn
       - const: lane
@@ -45,17 +51,19 @@ properties:
       - const: pma_apb
 
   rockchip,dp-lane-mux:
-    minItems: 2
+    $ref: /schemas/types.yaml#/definitions/uint32-array
+    minItems: 1
     maxItems: 4
+    uniqueItems: true
+    items:
+      maximum: 3
+    not:
+      minItems: 3
+      maxItems: 3
     description:
-      An array of physical Tyep-C lanes indexes. Position of an entry determines
-      the dp lane index, while the value of an entry indicater physical Type-C lane.
-      The support dp lanes number are 2 or 4. e.g. for 2 lanes dp lanes map, we could
-      have "rockchip,dp-lane-mux = <2, 3>;", assuming dp lane0 on Type-C phy lane2,
-      dp lane1 on Type-C phy lane3. For 4 lanes dp lanes map, we could have
-      "rockchip,dp-lane-mux = <0, 1, 2, 3>;", assuming dp lane0 on Type-C phy lane0,
-      dp lane1 on Type-C phy lane1, dp lane2 on Type-C phy lane2, dp lane3 on Type-C
-      phy lane3. If dp lane map by DisplayPort Alt mode, this property is not need.
+      Physical Type-C lanes in DisplayPort lane order. List one, two or
+      four lanes for a fixed mapping. Omit this property when DisplayPort
+      Alt Mode selects the lane assignment.
 
   rockchip,u2phy-grf:
     $ref: /schemas/types.yaml#/definitions/phandle
@@ -93,6 +101,27 @@ properties:
         - description: Register offset
         - description: Register value
         - description: Delay time (in microseconds).
+
+  orientation-switch:
+    type: boolean
+    description: The PHY handles USB Type-C orientation changes.
+
+  svid:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    const: 0xff01
+    description: DisplayPort Standard or Vendor ID for the Type-C mode switch.
+
+  sbu1-dc-gpios:
+    maxItems: 1
+    description: GPIO that applies a DC offset to the SBU1 line.
+
+  sbu2-dc-gpios:
+    maxItems: 1
+    description: GPIO that applies a DC offset to the SBU2 line.
+
+  port:
+    $ref: /schemas/graph.yaml#/properties/port
+    description: Connection to the USB Type-C connector for orientation and mode switching.
 
   dp-port:
     type: object
@@ -134,7 +163,7 @@ examples:
 
     usbdp_phy0: phy@fed80000 {
       compatible = "rockchip,rk3588-usbdp-phy";
-      reg = <0x0 0xfed80000 0x0 0x10000>;
+      reg = <0xfed80000 0x10000>;
       rockchip,u2phy-grf = <&usb2phy0_grf>;
       rockchip,usb-grf = <&usb_grf>;
       rockchip,usbdpphy-grf = <&usbdpphy0_grf>;
@@ -159,4 +188,5 @@ examples:
       usbdp_phy0_u3: u3-port {
         #phy-cells = <0>;
         status = "disabled";
+      };
     };
