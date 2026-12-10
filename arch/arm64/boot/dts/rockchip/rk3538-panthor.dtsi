@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * RK3538/RK3539: Mali-G310 on panthor instead of the vendor kbase.
+ *
+ * Include it after rk3538.dtsi / rk3539.dtsi and set the GPU supply in the board:
+ *	&gpu_panthor {
+ *		mali-supply = <&vdd_logic>;
+ *	};
+ */
+
+&gpu {
+	status = "disabled";
+};
+
+/ {
+	/*
+	 * Mali-G310 (arch 10.12, CSF) for panthor, modelled on the mainline i.MX95 G310 node.
+	 * Replaces the vendor kbase node (gpu, disabled here).
+	 * - "core" is the SCMI clock (TF-A handles the GPU PVTPLL); the CRU gate of the same
+	 *   clock is listed too, as "coregroup", so clk_disable_unused doesn't gate it.
+	 * - mali-supply comes from the board (on RK3538 boards it's usually vdd_logic, shared
+	 *   with the DMC center-supply: the regulator core keeps the highest minimum of its
+	 *   consumers, so the GPU OPPs only set a floor).
+	 * - "rockchip,rk3538-mali": pd_gpu is always-on, so panthor must soft-reset the GPU on
+	 *   suspend, or the MCU fails to boot on resume.
+	 * - Panthor can't read the PVTM bins of the vendor OPP table (opp-microvolt-L0..L7):
+	 *   use the worst-case L0 voltages as minimum.
+	 */
+	gpu_panthor: gpu-panthor@fb000000 {
+		compatible = "rockchip,rk3538-mali", "arm,mali-valhall-csf";
+		reg = <0xfb000000 0x200000>;
+		interrupts = <GIC_SPI 148 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 149 IRQ_TYPE_LEVEL_HIGH>,
+			     <GIC_SPI 147 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "job", "mmu", "gpu";
+		clocks = <&scmi_clk CLK_GPU_CORE>, <&cru CLK_GPU_CORE>;
+		clock-names = "core", "coregroup";
+		power-domains = <&power RK3538_PD_GPU>;
+		operating-points-v2 = <&gpu_opp_table_panthor>;
+		#cooling-cells = <2>;
+		dynamic-power-coefficient = <575>;
+
+		gpu_opp_table_panthor: opp-table {
+			compatible = "operating-points-v2";
+
+			opp-400000000 {
+				opp-hz = /bits/ 64 <400000000>;
+				opp-microvolt = <887500 887500 1006000>;
+				opp-suspend;
+			};
+
+			opp-500000000 {
+				opp-hz = /bits/ 64 <500000000>;
+				opp-microvolt = <937500 937500 1006000>;
+			};
+		};
+	};
+};
+
+&{/thermal-zones/soc-thermal/cooling-maps/map2} {
+	cooling-device = <&gpu_panthor THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+};
