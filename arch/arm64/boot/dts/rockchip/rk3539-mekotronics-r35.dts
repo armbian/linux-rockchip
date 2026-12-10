@@ -1,0 +1,479 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Mekotronics R35 (RK3539) TV box, from the factory Android DTB
+ * (rk3539-evb1-ddr4-v10 based): no PMIC, no GMAC (100M FEPHY only),
+ * Seekwave SV6160LITE SDIO WiFi/BT, Mali-G310 on panthor.
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/input/rk-input.h>
+#include <dt-bindings/input/rk-ir.h>
+#include "rk3539.dtsi"
+#include "rk3538-evb.dtsi"
+#include "rk3538-linux.dtsi"
+#include "rk3538-panthor.dtsi"
+
+/ {
+	model = "Mekotronics R35";
+	compatible = "mekotronics,r35", "rockchip,rk3539";
+
+	adc-keys {
+		compatible = "adc-keys";
+		io-channels = <&saradc 1>;
+		io-channel-names = "buttons";
+		keyup-threshold-microvolt = <1800000>;
+		poll-interval = <100>;
+
+		button-recovery {
+			label = "Recovery";
+			linux,code = <KEY_VOLUMEUP>;
+			press-threshold-microvolt = <17000>;
+		};
+	};
+
+	aliases {
+		ethernet0 = &mac;
+		/delete-property/ ethernet1;
+		mmc0 = &sdhci;
+		mmc1 = &sdmmc0;
+		mmc2 = &sdio;
+	};
+
+	chosen: chosen {
+		bootargs = "earlycon=uart8250,mmio32,0xfdc50000 console=ttyS0,1500000n8 rw rootwait";
+	};
+
+	/delete-node/ fiq-debugger;
+
+	gpio-leds {
+		compatible = "gpio-leds";
+
+		led-net-red {
+			label = "net-red";
+			gpios = <&gpio0 RK_PB3 GPIO_ACTIVE_HIGH>;
+			default-state = "off";
+			status = "disabled";
+		};
+
+		led-pwr-green {
+			label = "pwr-green";
+			gpios = <&gpio0 RK_PB2 GPIO_ACTIVE_HIGH>;
+			default-state = "on";
+			status = "disabled";
+		};
+
+		led-pwr-red {
+			label = "pwr-red";
+			gpios = <&gpio0 RK_PA5 GPIO_ACTIVE_HIGH>;
+			linux,default-trigger = "heartbeat";
+			retain-state-shutdown;
+			retain-state-suspended;
+		};
+	};
+
+	sdio_pwrseq: sdio-pwrseq {
+		compatible = "mmc-pwrseq-simple";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wifi_enable_h &clk_32km0_pins>;
+		post-power-on-delay-ms = <200>;
+		/* Seekwave chip enable */
+		reset-gpios = <&gpio3 RK_PB2 GPIO_ACTIVE_LOW>;
+		status = "okay";
+	};
+
+	seekwave-wireless {
+		compatible = "seekwave,sv6160lite";
+		status = "okay";
+	};
+
+	vcc12v_dc: vcc12v-dc {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc12v_dc";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+	};
+
+	vcc5v0_sys: vcc5v0-sys {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc5v0_sys";
+		regulator-always-on;
+		regulator-boot-on;
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		vin-supply = <&vcc12v_dc>;
+	};
+
+	vdd_logic: vdd-logc {
+		compatible = "pwm-regulator";
+		pwms = <&pwm0_4ch_2 0 25000 1>;
+		regulator-name = "vdd_logic";
+		regulator-init-microvolt = <901000>;
+		regulator-min-microvolt = <703000>;
+		regulator-max-microvolt = <1006000>;
+		regulator-settling-time-up-us = <250>;
+		regulator-always-on;
+		regulator-boot-on;
+		pwm-supply = <&vcc5v0_sys>;
+	};
+
+	vdd_cpu: vdd-cpu {
+		compatible = "pwm-regulator";
+		pwms = <&pwm0_4ch_3 0 25000 1>;
+		regulator-name = "vdd_cpu";
+		regulator-init-microvolt = <953000>;
+		regulator-min-microvolt = <746000>;
+		regulator-max-microvolt = <1200000>;
+		regulator-settling-time-up-us = <250>;
+		regulator-always-on;
+		regulator-boot-on;
+		pwm-supply = <&vcc5v0_sys>;
+	};
+
+	vcc_ddr: vcc-ddr {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_ddr";
+		regulator-min-microvolt = <1250000>;
+		regulator-max-microvolt = <1250000>;
+		enable-active-low;
+		regulator-boot-on;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	vcc3v3_pmu: vcc3v3-pmu {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_pmu";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-active-low;
+		regulator-boot-on;
+		vin-supply = <&vcc5v0_sys>;
+	};
+
+	vcc_3v3: vcc_3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_3v3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		enable-active-low;
+		regulator-boot-on;
+		vin-supply = <&vcc3v3_pmu>;
+	};
+
+	vcc1v8_pmu: vcc1v8-pmu {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc1v8_pmu";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		enable-active-low;
+		regulator-boot-on;
+		vin-supply = <&vcc3v3_pmu>;
+	};
+
+	vcc_1v8: vcc-1v8 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_1v8";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		enable-active-low;
+		regulator-boot-on;
+		vin-supply = <&vcc1v8_pmu>;
+	};
+
+	vcc3v3_sd0: vcc3v3-sd0 {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc3v3_sd0";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio6 RK_PA7 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&sdmmc0_pwren_l>;
+		vin-supply = <&vcc_3v3>;
+	};
+
+	/* Active-high, not boot-on: the module needs a real power cycle */
+	wifi_en: wifi-en {
+		compatible = "regulator-fixed";
+		regulator-name = "wifi_en";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio0 RK_PD0 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		vin-supply = <&vcc12v_dc>;
+	};
+};
+
+&bt_sco {
+	status = "disabled";
+};
+
+&bt_sound {
+	status = "disabled";
+};
+
+&cpu0 {
+	cpu-supply = <&vdd_cpu>;
+};
+
+&cpu2 {
+	cpu-supply = <&vdd_cpu>;
+};
+
+&gpu_panthor {
+	mali-supply = <&vdd_logic>;
+};
+
+&mac {
+	status = "okay";
+};
+
+&pinctrl {
+	sdmmc0 {
+		sdmmc0_pwren_l: sdmmc0-pwren-l {
+			rockchip,pins = <6 RK_PA7 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	sdio-pwrseq {
+		wifi_enable_h: wifi-enable-h {
+			rockchip,pins = <0 RK_PD0 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&pwm0_4ch_0 {
+	compatible = "rockchip,remotectl-pwm-v4";
+	pinctrl-names = "default";
+	pinctrl-0 = <&pwm0m1_ch0_pins>;
+	remote_pwm_id = <0>;
+	handle_cpu_id = <1>;
+	remote_support_psci = <0>;
+	status = "okay";
+
+	ir_key1 {
+		rockchip,usercode = <0xf709>;
+		rockchip,key_table =
+			<0xf5	KEY_POWER>,
+			<0xdd	KEY_F8>,
+			<0xff	KEY_UP>,
+			<0xfe	KEY_DOWN>,
+			<0xfd	KEY_RIGHT>,
+			<0xfc	KEY_LEFT>,
+			<0xe0	KEY_REPLY>,
+			<0xf3	KEY_HOME>,
+			<0xb5	KEY_F5>,
+			<0xe3	KEY_BACK>,
+			<0xa7	KEY_VOLUMEUP>,
+			<0xa2	KEY_VOLUMEDOWN>,
+			<0xe5	KEY_MENU>,
+			<0x7f	KEY_SETUP>,
+			<0xe4	KEY_F6>,
+			<0xf2	KEY_MUTE>,
+			<0xae	KEY_PAGEUP>,
+			<0xad	KEY_PAGEDOWN>,
+			<0x8d	KEY_F1>,
+			<0x79	KEY_F2>,
+			<0x8c	KEY_F3>,
+			<0x8e	KEY_F4>;
+	};
+
+	ir_key2 {
+		rockchip,usercode = <0xfe01>;
+		rockchip,key_table =
+			<0xec	KEY_REPLY>,
+			<0xe6	KEY_BACK>,
+			<0xe9	KEY_UP>,
+			<0xe5	KEY_DOWN>,
+			<0xae	KEY_LEFT>,
+			<0xaf	KEY_RIGHT>,
+			<0xee	KEY_HOME>,
+			<0xe7	KEY_VOLUMEUP>,
+			<0xef	KEY_VOLUMEDOWN>,
+			<0xbf	KEY_POWER>,
+			<0xbe	KEY_MUTE>,
+			<0xb3	KEY_MENU>,
+			<0xff	KEY_TEXT>,
+			<0xb1	KEY_1>,
+			<0xf2	KEY_2>,
+			<0xf3	KEY_3>,
+			<0xb5	KEY_4>,
+			<0xf6	KEY_5>,
+			<0xf7	KEY_6>,
+			<0xb9	KEY_7>,
+			<0xfa	KEY_8>,
+			<0xfb	KEY_9>,
+			<0xfe	KEY_0>,
+			<0xbb	KEY_F19>,
+			<0xaa	KEY_REWIND>,
+			<0xa5	KEY_PLAYPAUSE>,
+			<0xad	KEY_STOP>,
+			<0xab	KEY_FASTFORWARD>,
+			<0xbd	KEY_BACKSPACE>,
+			<0xbc	KEY_SETUP>,
+			<0xf0	KEY_F14>;
+	};
+
+	ir_key3 {
+		rockchip,usercode = <0xdf00>;
+		rockchip,key_table =
+			<0xe3	KEY_POWER>,
+			<0xb4	KEY_F1>,
+			<0xfe	KEY_F6>,
+			<0xa2	KEY_VOLUMEUP>,
+			<0xb0	KEY_F2>,
+			<0xa0	KEY_F5>,
+			<0xa3	KEY_VOLUMEDOWN>,
+			<0xbd	KEY_HOME>,
+			<0xf5	KEY_BACK>,
+			<0xe5	KEY_UP>,
+			<0xb8	KEY_LEFT>,
+			<0xf9	KEY_REPLY>,
+			<0xf8	KEY_RIGHT>,
+			<0xb7	KEY_DOWN>,
+			<0xfc	KEY_TEXT>,
+			<0xe7	KEY_MENU>,
+			<0xab	KEY_1>,
+			<0xe9	KEY_2>,
+			<0xea	KEY_3>,
+			<0xaf	KEY_4>,
+			<0xed	KEY_5>,
+			<0xee	KEY_6>,
+			<0xb3	KEY_7>,
+			<0xf1	KEY_8>,
+			<0xf2	KEY_9>,
+			<0xbe	KEY_F12>,
+			<0xf3	KEY_0>,
+			<0xef	KEY_BACKSPACE>,
+			<0x1c	KEY_POWER>,
+			<0x1a	KEY_UP>,
+			<0x47	KEY_LEFT>,
+			<0x06	KEY_REPLY>,
+			<0x07	KEY_RIGHT>,
+			<0x48	KEY_DOWN>,
+			<0x42	KEY_HOME>,
+			<0x18	KEY_MENU>,
+			<0x5c	KEY_VOLUMEDOWN>,
+			<0x5d	KEY_VOLUMEUP>;
+	};
+
+	ir_key4 {
+		rockchip,usercode = <0x0212>;
+		rockchip,key_table =
+			<0xf7	KEY_POWER>,
+			<0x5b	KEY_F8>,
+			<0xba	KEY_UP>,
+			<0xb9	KEY_DOWN>,
+			<0xb7	KEY_RIGHT>,
+			<0xb8	KEY_LEFT>,
+			<0xbb	KEY_REPLY>,
+			<0xd2	KEY_HOME>,
+			<0xb5	KEY_F5>,
+			<0xe5	KEY_BACK>,
+			<0xfd	KEY_VOLUMEUP>,
+			<0xfc	KEY_VOLUMEDOWN>,
+			<0x4d	KEY_SETUP>,
+			<0xe4	KEY_F6>,
+			<0xf6	KEY_MUTE>,
+			<0xae	KEY_REWIND>,
+			<0xcb	KEY_PLAYPAUSE>,
+			<0xad	KEY_FASTFORWARD>,
+			<0xd0	KEY_TEXT>,
+			<0x04	KEY_F1>,
+			<0x14	KEY_F2>,
+			<0x4c	KEY_F3>,
+			<0x4b	KEY_F4>;
+	};
+};
+
+&pwm0_4ch_2 {
+	status = "okay";
+};
+
+&pwm0_4ch_3 {
+	pinctrl-0 = <&pwm0m1_ch3_pins>;
+	status = "okay";
+};
+
+&rockchip_suspend {
+	rockchip,sleep-mode-config = <
+		(0
+		| RKPM_SLP_DEEP1_MODE
+		| RKPM_SLP_PMIC_LP
+		| RKPM_SLP_HW_PLLS_OFF
+		| RKPM_SLP_PMUALIVE_32K
+		| RKPM_SLP_OSC_DIS
+		| RKPM_SLP_32K_INNER
+		)
+	>;
+	rockchip,sleep-pin-config = <1 0>;
+	rockchip,wakeup-config = <
+		(0
+		| WAKEUP_PWM0_CH0_INT
+		| WAKEUP_PWM0_CH1_INT
+		| WAKEUP_PWM0_CH2_INT
+		| WAKEUP_PWM0_CH3_INT
+		| WAKEUP_GPIO0_INT
+		)
+	>;
+};
+
+&route_hdmi {
+	logo,mode = "fullscreen";
+	charge_logo,mode = "fullscreen";
+};
+
+&saradc {
+	vref-supply = <&vcc_1v8>;
+	status = "okay";
+};
+
+&sdhci {
+	max-frequency = <150000000>;
+	/delete-property/ mmc-hs400-enhanced-strobe;
+	mmc-hs200-1_8v;
+	mmc-hs400-1_8v;
+	fixed-emmc-driver-type = <4>;
+};
+
+&sdio {
+	max-frequency = <150000000>;
+	mmc-pwrseq = <&sdio_pwrseq>;
+	vmmc-supply = <&wifi_en>;
+	disable-wp;
+	supports-sdio;
+	status = "okay";
+};
+
+/* No cd-gpios: with GPIO2_A6 as GPIO, RK3538 muxes D2/D3 to JTAG */
+&sdmmc0 {
+	bus-width = <4>;
+	cap-mmc-highspeed;
+	cap-sd-highspeed;
+	disable-wp;
+	max-frequency = <50000000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sdmmc0_clk_pins &sdmmc0_cmd_pins &sdmmc0_detn_pins &sdmmc0_bus4_pins>;
+	rockchip,default-sample-phase = <90>;
+	supports-sd;
+	vmmc-supply = <&vcc3v3_sd0>;
+	status = "okay";
+};
+
+&spdif_tx_sound {
+	status = "okay";
+};
+
+&uart0 {
+	status = "okay";
+};
+
+&usb_drd_dwc3 {
+	dr_mode = "host";
+	/delete-property/ extcon;
+};
+
+&uart2 {
+	status = "disabled";
+};
