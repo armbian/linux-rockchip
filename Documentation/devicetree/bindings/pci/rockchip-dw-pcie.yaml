@@ -11,46 +11,43 @@ maintainers:
   - Simon Xue <xxm@rock-chips.com>
   - Heiko Stuebner <heiko@sntech.de>
 
-description: |+
-  RK3568 SoC PCIe host controller is based on the Synopsys DesignWare
-  PCIe IP and thus inherits all the common properties defined in
-  designware-pcie.txt.
-
-allOf:
-  - $ref: /schemas/pci/pci-bus.yaml#
+description:
+  The Rockchip host controller combines a DesignWare PCIe core with
+  Rockchip application registers. The RK3588 uses a separate PIPE clock
+  and peripheral reset.
 
 properties:
   compatible:
-    items:
-      - const: rockchip,rk3568-pcie
+    contains:
+      enum:
+        - rockchip,rk3568-pcie
+        - rockchip,rk3588-pcie
 
   reg:
-    items:
-      - description: Data Bus Interface (DBI) registers
-      - description: Rockchip designed configuration registers
-      - description: Config registers
+    maxItems: 3
 
   reg-names:
-    items:
-      - const: dbi
-      - const: apb
-      - const: config
+    maxItems: 3
 
   clocks:
+    minItems: 5
     items:
-      - description: AHB clock for PCIe master
-      - description: AHB clock for PCIe slave
-      - description: AHB clock for PCIe dbi
+      - description: AXI clock for the PCIe master
+      - description: AXI clock for the PCIe slave
+      - description: AXI clock for the DBI interface
       - description: APB clock for PCIe
       - description: Auxiliary clock for PCIe
+      - description: PIPE clock
 
   clock-names:
+    minItems: 5
     items:
       - const: aclk_mst
       - const: aclk_slv
       - const: aclk_dbi
       - const: pclk
       - const: aux
+      - const: pipe
 
   msi-map: true
 
@@ -66,13 +63,51 @@ properties:
     maxItems: 1
 
   ranges:
-    maxItems: 2
+    minItems: 2
+    maxItems: 3
 
   resets:
-    maxItems: 1
+    minItems: 1
+    maxItems: 2
 
   reset-names:
-    const: pipe
+    minItems: 1
+    maxItems: 2
+
+  rockchip,pipe-grf:
+    $ref: /schemas/types.yaml#/definitions/phandle
+    description: Phandle to the PIPE general register file.
+
+  num-ib-windows:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    maximum: 256
+    description: Number of inbound address translation windows.
+    deprecated: true
+
+  num-ob-windows:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    maximum: 256
+    description: Number of outbound address translation windows.
+    deprecated: true
+
+  num-viewport:
+    $ref: /schemas/types.yaml#/definitions/uint32
+    maximum: 256
+    description: Number of address translation viewports.
+    deprecated: true
+
+  reset-gpios:
+    maxItems: 1
+    description: Controls the endpoint PERST# signal.
+
+  rockchip,keep-perst-deasserted-on-link-failure:
+    type: boolean
+    description:
+      The slot has independent power and shares PERST# between its PCIe
+      and USB interfaces. A USB-only card in this slot cannot establish
+      a PCIe link but still requires PERST# to be deasserted. Leave the
+      signal deasserted after shutting down the PCIe controller when
+      link training fails during probe.
 
   vpcie3v3-supply: true
 
@@ -86,9 +121,154 @@ required:
   - num-lanes
   - phys
   - phy-names
-  - power-domains
   - resets
   - reset-names
+
+dependencies:
+  rockchip,keep-perst-deasserted-on-link-failure: [ reset-gpios ]
+
+allOf:
+  - $ref: /schemas/pci/pci-bus.yaml#
+
+  - if:
+      properties:
+        compatible:
+          contains:
+            const: rockchip,rk3588-pcie
+    then:
+      properties:
+        compatible:
+          items:
+            - const: rockchip,rk3588-pcie
+            - const: snps,dw-pcie
+
+        reg:
+          items:
+            - description: Rockchip application registers
+            - description: DesignWare DBI registers
+            - description: PCI configuration space
+
+        reg-names:
+          items:
+            - const: pcie-apb
+            - const: pcie-dbi
+            - const: config
+
+        clocks:
+          minItems: 6
+
+        clock-names:
+          minItems: 6
+
+        resets:
+          items:
+            - description: PCIe power-up reset
+            - description: PCIe peripheral reset
+
+        reset-names:
+          items:
+            - const: pcie
+            - const: periph
+
+        ranges:
+          items:
+            - description: PCI I/O space
+            - description: Non-prefetchable memory
+            - description: Prefetchable memory
+
+        interrupts:
+          minItems: 5
+          maxItems: 5
+
+        interrupt-names:
+          items:
+            - const: sys
+            - const: pmc
+            - const: msg
+            - const: legacy
+            - const: err
+
+        legacy-interrupt-controller:
+          type: object
+          additionalProperties: false
+          properties:
+            '#address-cells':
+              const: 0
+            '#interrupt-cells':
+              const: 1
+            interrupt-controller: true
+            interrupts:
+              maxItems: 1
+          required:
+            - '#interrupt-cells'
+            - interrupt-controller
+            - interrupts
+
+        disable-gpios:
+          maxItems: 1
+          description: Controls the slot's wireless disable signal.
+
+        prsnt-gpios:
+          maxItems: 1
+          description: Detects the presence of a card in the slot.
+
+        supports-clkreq: true
+
+        rockchip,default-link-up:
+          type: boolean
+          description: Check link status with the DesignWare port debug register.
+
+        rockchip,perst-inactive-ms:
+          description: Delay before deasserting PERST# during link training.
+
+        rockchip,skip-scan-in-resume:
+          type: boolean
+          description:
+            Skip waiting for the link on resume when the Wi-Fi card is off.
+
+      required:
+        - interrupts
+        - interrupt-names
+
+    else:
+      properties:
+        compatible:
+          const: rockchip,rk3568-pcie
+
+        rockchip,pipe-grf: false
+        num-ib-windows: false
+        num-ob-windows: false
+        num-viewport: false
+
+        reg:
+          items:
+            - description: Data Bus Interface (DBI) registers
+            - description: Rockchip designed configuration registers
+            - description: Config registers
+
+        reg-names:
+          items:
+            - const: dbi
+            - const: apb
+            - const: config
+
+        clocks:
+          maxItems: 5
+
+        clock-names:
+          maxItems: 5
+
+        ranges:
+          maxItems: 2
+
+        resets:
+          maxItems: 1
+
+        reset-names:
+          const: pipe
+
+      required:
+        - power-domains
 
 unevaluatedProperties: false
 

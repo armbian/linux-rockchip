@@ -741,10 +741,21 @@ static int pwm_fan_probe(struct platform_device *pdev)
 	return 0;
 }
 
+static void pwm_fan_unregister_thermal_notifier(struct platform_device *pdev)
+{
+	struct pwm_fan_ctx *ctx = platform_get_drvdata(pdev);
+
+	if (ctx->thermal_notifier_is_ok) {
+		rockchip_system_monitor_unregister_notifier(&ctx->thermal_nb);
+		ctx->thermal_notifier_is_ok = false;
+	}
+}
+
 static void pwm_fan_shutdown(struct platform_device *pdev)
 {
 	struct pwm_fan_ctx *ctx = platform_get_drvdata(pdev);
 
+	pwm_fan_unregister_thermal_notifier(pdev);
 	pwm_fan_cleanup(ctx);
 }
 
@@ -772,6 +783,7 @@ MODULE_DEVICE_TABLE(of, of_pwm_fan_match);
 
 static struct platform_driver pwm_fan_driver = {
 	.probe		= pwm_fan_probe,
+	.remove_new	= pwm_fan_unregister_thermal_notifier,
 	.shutdown	= pwm_fan_shutdown,
 	.driver	= {
 		.name		= "pwm-fan",

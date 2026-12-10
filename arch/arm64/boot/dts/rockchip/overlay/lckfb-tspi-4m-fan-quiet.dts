@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * LCKFB TaishanPi 4M: fan curve "quiet". The fan starts at low speed at
+ * 60 C and reaches full speed at 80 C. Without a fan overlay the curve is
+ * "balanced" (50 C to 75 C). Load at most one fan overlay. Same name as
+ * the edge kernel overlay. Not yet measured on the board.
+ */
+/dts-v1/;
+/plugin/;
+
+&fan {
+	/* temperature (millicelsius), cooling level */
+	rockchip,temp-trips = <
+		60000	1
+		62000	2
+		64000	3
+		66000	4
+		68000	5
+		70000	6
+		72000	7
+		74000	8
+		76000	9
+		80000	10
+	>;
+};
