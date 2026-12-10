@@ -784,6 +784,15 @@
 	pinctrl-0 = <&uart3m1_xfer>;
 };
 
+/*
+ * I2C1 goes to the MIPI DSI touch connector. Enable it in the base tree so
+ * the screen autodetect service can probe the attached screen before its
+ * overlay is loaded (the overlays set 400 kHz and add the devices).
+ */
+&i2c1 {
+	status = "okay";
+};
+
 &i2c2 {
 	status = "okay";
 };
