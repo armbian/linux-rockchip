@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * LCKFB TaishanPi 1M (RK3566): 3.1 inch 480x800 MIPI DSI screen with CST128 touch (LCSC C42388916)
+ * on the MIPI DSI connector (DSI1, video port 1; HDMI keeps video port 0).
+ * Touch on I2C1, INT GPIO1_A0, RST GPIO1_A1.
+ *
+ * The CST128-A touch firmware answers at 0x38 with the FocalTech FT5x06
+ * register layout, so the edt-ft5x06 driver handles it. It only works with
+ * I2C1 at 400 kHz; at the 100 kHz default reads return one byte and then
+ * 0xff. Its X axis runs right to left.
+ *
+ * Backlight: the brightness is set by a GP7101 I2C-to-PWM chip on the
+ * screen, at 0x58 on I2C1, not by PWM5 (changing PWM5 had no visible
+ * effect). Register 0x03 takes 0..254, larger is brighter; 0xff turns
+ * the backlight off, and the gp7101 driver never writes it. GPIO0_C4
+ * (the SDK's PWM5) is kept high as the backlight enable; whether it
+ * actually gates the backlight power is untested.
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/display/drm_mipi_dsi.h>
+#include <dt-bindings/display/rockchip_vop.h>
+
+&video_phy1 {
+	status = "okay";
+};
+
+&dsi1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "okay";
+	// rockchip,lane-rate = <500>;
+	dsi1_panel: panel@0 {
+		status = "okay";
+		compatible = "simple-panel-dsi";
+		reg = <0>;
+		backlight = <&dsi1_backlight>;
+        // power-supply = <&mipi_dsi_power>;
+		reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dsi1_lcd_rst>;
+
+		reset-delay-ms = <200>;
+		enable-delay-ms = <100>;
+		prepare-delay-ms = <20>;
+		unprepare-delay-ms = <20>;
+		disable-delay-ms = <20>;
+		init-delay-ms = <120>;
+
+		dsi,flags = <(MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_BURST |
+ 			MIPI_DSI_MODE_LPM  )>;
+		dsi,format = <MIPI_DSI_FMT_RGB888>;
+		dsi,lanes  = <2>;
+
+		panel-init-sequence = [
+			// init code
+			05 78 01 01
+			05 78 01 11
+			39 0A 06 FF 77 01 00 00 11
+			15 0A 02 D1 11
+			15 0A 02 55 B0 // 80 90 b0
+			39 0A 06 FF 77 01 00 00 10
+			39 0A 03 C0 63 00
+			39 0A 03 C1 09 02
+			39 0A 03 C2 37 08
+			15 0A 02 C7 00 // x-dir rotate 0:0x00,rotate 180:0x04
+			15 0A 02 CC 38
+			39 0A 11 B0 00 11 19 0C 10 06 07 0A 09 22 04 10 0E 28 30 1C
+			39 6E 11 B1 00 12 19 0D 10 04 06 07 08 23 04 12 11 28 30 1C
+			39 0A 06 FF 77 01 00 00 11 // enable  bk fun of  command 2  BK1
+			15 0A 02 B0 4D
+			15 0A 02 B1 60 // 0x56  0x4a  0x5b
+			15 0A 02 B2 07
+			15 6E 02 B3 80
+			15 0A 02 B5 47
+			15 0A 02 B7 8A
+			15 0A 02 B8 21
+			15 0A 02 C1 78
+			15 0A 02 C2 78
+			15 0A 02 D0 88
+			39 0A 04 E0 00 00 02
+			39 0A 0C E1 01 A0 03 A0 02 A0 04 A0 00 44 44
+			39 0A 0D E2 00 00 00 00 00 00 00 00 00 00 00 00
+			39 0A 05 E3 00 00 33 33
+			39 0A 03 E4 44 44
+			39 0A 11 E5 01 26 A0 A0 03 28 A0 A0 05 2A A0 A0 07 2C A0 A0
+			39 0A 05 E6 00 00 33 33
+			39 0A 03 E7 44 44
+			39 0A 11 E8 02 26 A0 A0 04 28 A0 A0 06 2A A0 A0 08 2C A0 A0
+			39 0A 08 EB 00 01 E4 E4 44 00 40
+			39 0A 11 ED FF F7 65 4F 0B A1 CF FF FF FC 1A B0 F4 56 7F FF
+			15 0A 02 EE 42 // missing?
+			39 0A 06 FF 77 01 00 00 00
+			15 0A 02 36 00 //U&D  Y-DIR rotate 0:0x00,rotate 180:0x10
+			15 0A 02 3A 55
+			05 78 01 11           
+			05 14 01 29		
+		];
+
+		panel-exit-sequence = [
+			05 00 01 28
+			05 00 01 10
+		];
+
+		disp_timings0: display-timings {
+			native-mode = <&dsi_timing0>;
+			dsi_timing0: timing0 {
+
+				clock-frequency = <30816000>;// (480+50+60+10)*(800+20+34+2)*60
+
+				hactive = <480>;
+				hfront-porch = <50>;
+				hback-porch = <60>;
+				hsync-len = <10>;
+
+				vactive = <800>;
+				vfront-porch = <20>;
+				vback-porch = <34>;
+				vsync-len = <2>;
+
+				hsync-active = <0>;
+				vsync-active = <0>;
+				de-active = <0>;
+				pixelclk-active = <0>;
+
+				swap-rb = <0>;
+				swap-rg = <0>;
+				swap-gb = <0>;
+			};
+		};
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				panel_in_dsi1: endpoint {
+					remote-endpoint = <&dsi1_out_panel>;
+				};
+			};
+		};
+	};
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@1 {
+			reg = <1>;
+			dsi1_out_panel: endpoint {
+				remote-endpoint = <&panel_in_dsi1>;
+			};
+		};
+	};
+
+};
+
+&route_dsi1 {
+	status = "okay";
+	connect = <&vp1_out_dsi1>;
+};
+
+&dsi1_in_vp0 {
+	status = "disabled";
+};
+
+&dsi1_in_vp1 {
+	status = "okay";
+};
+
+&vp1 {
+	status = "okay";
+};
+
+&i2c1 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c1_xfer>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	touchscreen@38 {
+		compatible = "edt,edt-ft5406";
+		reg = <0x38>;
+		interrupt-parent = <&gpio1>;
+		interrupts = <RK_PA0 IRQ_TYPE_EDGE_FALLING>;
+		reset-gpios = <&gpio1 RK_PA1 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dsi1_touch_int>;
+		touchscreen-size-x = <480>;
+		touchscreen-size-y = <800>;
+		touchscreen-inverted-x;
+	};
+
+	dsi1_backlight: backlight@58 {
+		compatible = "lckfb,gp7101-backlight";
+		reg = <0x58>;
+		enable-gpios = <&gpio0 RK_PC4 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&dsi1_bl_en>;
+		default-brightness = <128>;
+		/* larger duty is darker on this screen, full duty is off */
+		lckfb,pwm-inverted;
+	};
+};
+
+/*
+ * Pull the touch INT line up. The controller only drives it low; on the
+ * TaishanPi 3M the GT911 touch was dead without the pull-up.
+ */
+&pinctrl {
+	dsi1-screen {
+		dsi1_bl_en: dsi1-bl-en {
+			rockchip,pins = <0 RK_PC4 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		dsi1_lcd_rst: dsi1-lcd-rst {
+			rockchip,pins = <3 RK_PC1 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+
+		dsi1_touch_int: dsi1-touch-int {
+			rockchip,pins = <1 RK_PA0 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};
