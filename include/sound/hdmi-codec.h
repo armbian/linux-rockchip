@@ -125,6 +125,8 @@ struct hdmi_codec_pdata {
 	const struct hdmi_codec_ops *ops;
 	uint i2s:1;
 	uint spdif:1;
+	/* HDMI receiver: keep capture, it is the only direction */
+	uint receiver:1;
 	int max_i2s_channels;
 	void *data;
 };
