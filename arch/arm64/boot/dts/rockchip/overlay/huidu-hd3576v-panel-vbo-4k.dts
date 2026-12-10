@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Huidu HD-3576V: V-by-One (GVI) 8-lane 3840x2160@60 panel via RK628 #2
+ * (timing from the vendor boot.img DT). Default base DT drives dual LVDS 1080p.
+ */
+/dts-v1/;
+/plugin/;
+
+&rk628_lvds {
+	status = "disabled";
+};
+
+&rk628_disp_out {
+	/* the rk628 driver selects GVI output as soon as this node exists */
+	rk628-gvi {
+		bus-format = "rgb888";
+		gvi,lanes = <8>;
+		gvi,drive = <5>;
+		gvi,drive-emphasis = <7>;
+		rockchip,division-mode = <1>;
+		rockchip,odd-even-mode = <0>;
+		status = "okay";
+	};
+
+	display-timings {
+		src-timing {
+				clock-frequency = <594000000>;
+				hactive = <3840>;
+				vactive = <2160>;
+				hback-porch = <296>;
+				hfront-porch = <176>;
+				vback-porch = <72>;
+				vfront-porch = <8>;
+				hsync-len = <88>;
+				vsync-len = <10>;
+				hsync-active = <1>;
+				vsync-active = <1>;
+				de-active = <0>;
+				pixelclk-active = <0>;
+		};
+
+		dst-timing {
+				clock-frequency = <594000000>;
+				hactive = <3840>;
+				vactive = <2160>;
+				hback-porch = <296>;
+				hfront-porch = <176>;
+				vback-porch = <72>;
+				vfront-porch = <8>;
+				hsync-len = <88>;
+				vsync-len = <10>;
+				hsync-active = <1>;
+				vsync-active = <1>;
+				de-active = <0>;
+				pixelclk-active = <0>;
+		};
+	};
+};
+
+&hdmi {
+	force_timing {
+		clock-frequency = <594000000>;
+		hactive = <3840>;
+		vactive = <2160>;
+		hback-porch = <296>;
+		hfront-porch = <176>;
+		vback-porch = <72>;
+		vfront-porch = <8>;
+		hsync-len = <88>;
+		vsync-len = <10>;
+		hsync-active = <1>;
+		vsync-active = <1>;
+		de-active = <0>;
+		pixelclk-active = <0>;
+	};
+};
+
+&route_hdmi {
+	force_timing {
+		clock-frequency = <594000000>;
+		hactive = <3840>;
+		vactive = <2160>;
+		hback-porch = <296>;
+		hfront-porch = <176>;
+		vback-porch = <72>;
+		vfront-porch = <8>;
+		hsync-len = <88>;
+		vsync-len = <10>;
+		hsync-active = <1>;
+		vsync-active = <1>;
+		de-active = <0>;
+		pixelclk-active = <0>;
+	};
+};
