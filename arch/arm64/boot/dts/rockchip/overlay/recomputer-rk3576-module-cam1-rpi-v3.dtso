@@ -1,0 +1,47 @@
+/dts-v1/;
+/plugin/;
+
+/* module CSI1: I2C6 (M3), MIPI RX via DPHY2. */
+
+/* pipeline: I2C bus + MIPI chain */
+#define CAMX_I2C i2c6
+#define CAMX_I2C_MUX i2c6m3_xfer
+#define CAMX_RX csi2_dphy2
+#define CAMX_CSI2 mipi3_csi2
+#define CAMX_LVDS rkcif_mipi_lvds3
+#define CAMX_SDITF rkcif_mipi_lvds3_sditf
+
+/* power rails */
+#define CAMX_PWR_GPIO gpio1  RK_PD1  GPIO_ACTIVE_HIGH
+#define CAMX_PWR_NODE cam1-pwr
+#define CAMX_RST_NODE cam1-rst
+
+/* 24M clock */
+#define CAMX_CLK clk_cam_24m_1
+#define CAMX_CLK_NODE external-camera-clock-24m-1
+
+/* v3 shape: IMX708 reset via gpio */
+#define CAMX_RESET_GPIO gpio0 RK_PC5 GPIO_ACTIVE_HIGH
+
+#include "recomputer-rk3576-cam1-pipeline.dtsi"
+#include "recomputer-cam-rpi-v3-sensor.dtsi"
+
+/ {
+	metadata {
+		title = "Enable reComputer RK3576 Module CAM1 RPi Camera v3";
+		compatible = "seeed,recomputer-rk3576-module-devkit";
+		category = "camera";
+		exclusive = "recomputer-rk3576-module-cam1";
+		description = "Enable module board CSI1 Raspberry Pi Camera v3 (IMX708) pipeline.";
+	};
+
+	fragment@17 {
+		target = <&rkisp_vir1_sditf>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@18 {
+		target = <&rkvpss_vir1>;
+		__overlay__ { status = "okay"; };
+	};
+};

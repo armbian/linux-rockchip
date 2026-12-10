@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target = <&pwm2_8ch_6>;
+
+		__overlay__ {
+			status = "okay";
+			pinctrl-0 = <&pwm2m0_ch6>;
+		};
+	};
+};
