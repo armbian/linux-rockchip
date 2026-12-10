@@ -5,6 +5,7 @@
  * Author: Jyri Sarha <jsarha@ti.com>
  */
 #include <linux/module.h>
+#include <linux/of.h>
 #include <linux/string.h>
 #include <sound/core.h>
 #include <sound/jack.h>
@@ -1088,6 +1089,7 @@ static int hdmi_codec_probe(struct platform_device *pdev)
 	struct device *dev = &pdev->dev;
 	struct hdmi_codec_priv *hcp;
 	int dai_count, i = 0;
+	bool hdmi_rx;
 	int ret;
 
 	if (!hcd) {
@@ -1121,6 +1123,10 @@ static int hdmi_codec_probe(struct platform_device *pdev)
 	if (!daidrv)
 		return -ENOMEM;
 
+	/* An HDMI receiver is input-only: its codec must keep capture. */
+	hdmi_rx = of_device_is_compatible(dev->parent->of_node,
+					  "rockchip,hdmirx-ctrler");
+
 	if (hcd->i2s) {
 		daidrv[i] = hdmi_i2s_dai;
 		daidrv[i].playback.channels_max = hcd->max_i2s_channels;
@@ -1129,16 +1135,20 @@ static int hdmi_codec_probe(struct platform_device *pdev)
 		 * causes "Only one simultaneous stream supported!" errors
 		 * and results in mono audio output.
 		 */
-		daidrv[i].capture.channels_min = 0;
-		daidrv[i].capture.channels_max = 0;
+		if (!hdmi_rx) {
+			daidrv[i].capture.channels_min = 0;
+			daidrv[i].capture.channels_max = 0;
+		}
 		i++;
 	}
 
 	if (hcd->spdif) {
 		daidrv[i] = hdmi_spdif_dai;
 		/* Disable capture for HDMI-TX SPDIF (output only) */
-		daidrv[i].capture.channels_min = 0;
-		daidrv[i].capture.channels_max = 0;
+		if (!hdmi_rx) {
+			daidrv[i].capture.channels_min = 0;
+			daidrv[i].capture.channels_max = 0;
+		}
 	}
 
 	dev_set_drvdata(dev, hcp);
