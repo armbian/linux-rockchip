@@ -79,15 +79,14 @@
 		};
 	};
 
-	/* CAN 120R termination switch (GPIO2_A6), on at boot. */
+	/* CAN 120R termination switch (GPIO2_A6), active low, on at boot. */
 	can_120r: can-120r {
 		compatible = "regulator-fixed";
 		regulator-name = "can_120r";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
 		regulator-boot-on;
-		enable-active-high;
-		gpios = <&gpio2 RK_PA6 GPIO_ACTIVE_HIGH>;
+		gpios = <&gpio2 RK_PA6 GPIO_ACTIVE_LOW>;
 	};
 
 	/* Userspace on/off: /sys/devices/platform/can120r-ctrl/state */
