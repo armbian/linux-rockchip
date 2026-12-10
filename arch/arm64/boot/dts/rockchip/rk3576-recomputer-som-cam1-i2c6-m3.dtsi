@@ -8,19 +8,10 @@
  * Copyright (c) 2026 Seeed Studio
  */
 
-/ {
-    cam1_pwr: cam1-pwr {
-        status = "disabled";
-        compatible = "regulator-fixed";
-        regulator-name = "cam1_pwr";
-        regulator-min-microvolt = <3300000>;
-        regulator-max-microvolt = <3300000>;
-        enable-active-high;
-        gpio = <&gpio1  RK_PD1  GPIO_ACTIVE_HIGH>;
-        regulator-boot-on;
-        regulator-always-on;
-    };
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
 
+/ {
 	cam1_rst: cam1-rst {
 		compatible = "regulator-fixed";
 		regulator-name = "cam1_pwr";
@@ -29,48 +20,71 @@
 		regulator-always-on;
 	};
 
-    clk_cam_24m_1: external-camera-clock-24m-1 {
-        status = "okay";
-        compatible = "fixed-clock";
-        clock-frequency = <24000000>;
-        clock-output-names = "clk_cam_24m_1";
-        #clock-cells = <0>;
-    };
+	/* CAM1_GPIO (GPIO0_C5) is dual-purpose on the module:
+	 * v2 (IMX219): power enable, active-high -> cam1_pwr_en
+	 * v3 (IMX708): sensor reset -> reset-gpios of imx708_1
+	 * Keep it disabled here; the rpi-v2/v3 overlays own it.
+	 */
+	cam1_pwr_en: cam1-pwr-en {
+		status = "disabled";
+		compatible = "regulator-fixed";
+		regulator-name = "cam1_pwr_en";
+		gpio = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		regulator-boot-on;
+		regulator-always-on;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cam1_cam_gpio>;
+	};
+
+	clk_cam_24m_1: external-camera-clock-24m-1 {
+		status = "disabled";
+		compatible = "fixed-clock";
+		clock-frequency = <24000000>;
+		clock-output-names = "clk_cam_24m_1";
+		#clock-cells = <0>;
+	};
+};
+
+&pinctrl {
+	cam1-cam-gpio {
+		cam1_cam_gpio: cam1-cam-gpio {
+			rockchip,pins = <0 RK_PC5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
 };
 
 // cam1: i2c6
 &i2c6 {
-	status = "okay";
+	status = "disabled";
 	pinctrl-0 = <&i2c6m3_xfer>;
 
-    imx219_1: imx219@10 {
-        status = "disabled";
-        compatible = "sony,imx219";
-        reg = <0x10>;
+	imx219_1: imx219@10 {
+		status = "disabled";
+		compatible = "sony,imx219";
+		reg = <0x10>;
+		clocks = <&clk_cam_24m_1>;
+		clock-names = "xvclk";
+		rockchip,camera-module-index = <1>;
+		rockchip,camera-module-facing = "back";
+		rockchip,camera-module-name = "rpi-camera-v2";
+		rockchip,camera-module-lens-name = "default";
 
-        clocks = <&clk_cam_24m_1>;
-        clock-names = "xvclk";
-        vana-supply = <&cam1_pwr>;
-       	rockchip,camera-module-index = <1>;
-        rockchip,camera-module-facing = "back";
-        rockchip,camera-module-name = "rpi-camera-v2";
-        rockchip,camera-module-lens-name = "default";
+		port {
+			imx219_out1: endpoint {
+				remote-endpoint = <&mipi_in_ucam3>;
+				data-lanes = <1 2>;
+				link-frequencies = /bits/ 64 <456000000>;
+			};
+		};
+	};
 
-        port {
-            imx219_out1: endpoint {
-                remote-endpoint = <&mipi_in_ucam3>;
-                data-lanes = <1 2>;
-            };
-        };
-    };
 
- /**************raspberry pi cam v3**************/
 	dw9817_1: dw9817@c {
 		compatible = "dongwoon,dw9800w";
-		status = "okay";
+		status = "disabled";
 		reg = <0x0c>;
 		VDD-supply = <&cam1_rst>;
-		/* power-supply = <&cam1_pwr>; */
 		rockchip,camera-module-index = <1>;
 		rockchip,vcm-start-current = <10>;
 		rockchip,vcm-rated-current = <85>;
@@ -80,14 +94,16 @@
 	};
 
 	imx708_1: imx708@1a {
-		status = "okay";
+		status = "disabled";
 		compatible = "sony,imx708";
 		reg = <0x1a>;
 		clocks = <&clk_cam_24m_1>;
 		clock-names = "xclk";
-		reset-gpios = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
 		/* vana1-supply = <&cam1_pwr>; */
+		reset-gpios = <&gpio0 RK_PC5 GPIO_ACTIVE_HIGH>;
 		pinctrl-names = "default";
+		pinctrl-0 = <&cam1_cam_gpio>;
+
 		rockchip,camera-module-index = <1>;
 		rockchip,camera-module-facing = "front";
 		rockchip,camera-module-name = "rpi-camera-v3";
@@ -98,14 +114,13 @@
 				remote-endpoint = <&mipi_in_ucam5>;
 				data-lanes = <1 2>;
 				link-frequencies = /bits/ 64 <450000000>;
-
 			};
 		};
 	};
 };
 
 &csi2_dphy2 {
-	status = "okay";
+	status = "disabled";
 
 	ports {
 		#address-cells = <1>;
@@ -120,11 +135,13 @@
 				remote-endpoint = <&imx219_out1>;
 				data-lanes = <1 2>;
 			};
+
 			mipi_in_ucam5: endpoint@3 {
 				reg = <3>;
 				remote-endpoint = <&imx708_out1>;
 				data-lanes = <1 2>;
 			};
+
 		};
 		port@1 {
 			reg = <1>;
@@ -140,7 +157,7 @@
 };
 
 &mipi3_csi2 {
-	status = "okay";
+	status = "disabled";
 
 	ports {
 		#address-cells = <1>;
@@ -171,7 +188,7 @@
 };
 
 &rkcif_mipi_lvds3 {
-	status = "okay";
+	status = "disabled";
 
 	port {
 		cif_mipi_in3: endpoint {
@@ -181,7 +198,7 @@
 };
 
 &rkcif_mipi_lvds3_sditf {
-	status = "okay";
+	status = "disabled";
 
 	port {
 		mipi_lvds3_sditf: endpoint {
@@ -191,7 +208,7 @@
 };
 
 &rkisp_vir1 {
-	status = "okay";
+	status = "disabled";
 
 	port {
 		#address-cells = <1>;
@@ -205,9 +222,9 @@
 };
 
 &rkisp_vir1_sditf {
-    status = "okay";
+	status = "disabled";
 };
 
 &rkvpss_vir1 {
-    status = "okay";
+	status = "disabled";
 };
