@@ -11,10 +11,11 @@
  *
  * Backlight: the brightness is set by a GP7101 I2C-to-PWM chip on the
  * screen, at 0x58 on I2C1, not by PWM5 (changing PWM5 had no visible
- * effect). Register 0x03 takes 0..254, larger is brighter; 0xff turns
- * the backlight off, and the gp7101 driver never writes it. GPIO0_C4
- * (the SDK's PWM5) is kept high as the backlight enable; whether it
- * actually gates the backlight power is untested.
+ * effect). On this screen a larger register 0x03 value is darker and
+ * 0xff turns the backlight off, so the node sets lckfb,pwm-inverted and
+ * the driver writes 255 minus the brightness (brightness 0 writes 0xff,
+ * 254 writes 1). GPIO0_C4 (the SDK's PWM5) is the backlight enable: high
+ * while the brightness is above 0, low at 0.
  */
 
 /dts-v1/;
@@ -40,7 +41,7 @@
 		compatible = "simple-panel-dsi";
 		reg = <0>;
 		backlight = <&dsi1_backlight>;
-        // power-supply = <&mipi_dsi_power>;
+		power-supply = <&vcc_3v3>;
 		reset-gpios = <&gpio3 RK_PC1 GPIO_ACTIVE_LOW>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&dsi1_lcd_rst>;
@@ -128,9 +129,6 @@
 				de-active = <0>;
 				pixelclk-active = <0>;
 
-				swap-rb = <0>;
-				swap-rg = <0>;
-				swap-gb = <0>;
 			};
 		};
 

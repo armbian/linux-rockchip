@@ -42,12 +42,26 @@ static int gp7101_bl_update_status(struct backlight_device *bl)
 	ret = i2c_smbus_write_byte_data(gp->client, GP7101_REG_PWM8,
 					gp->inverted ? 255 - brightness :
 						       brightness);
+	/*
+	 * Going dark (blank, suspend): drop the enable line even if the
+	 * write failed, since the backlight core ignores errors there.
+	 * Only enable after a successful write.
+	 */
+	if (!brightness)
+		gpiod_set_value_cansleep(gp->enable_gpio, 0);
 	if (ret)
 		return ret;
-
-	gpiod_set_value_cansleep(gp->enable_gpio, brightness > 0);
+	if (brightness)
+		gpiod_set_value_cansleep(gp->enable_gpio, 1);
 
 	return 0;
+}
+
+static void gp7101_bl_disable(void *data)
+{
+	struct gp7101_bl *gp = data;
+
+	gpiod_set_value_cansleep(gp->enable_gpio, 0);
 }
 
 static const struct backlight_ops gp7101_bl_ops = {
@@ -75,6 +89,11 @@ static int gp7101_bl_probe(struct i2c_client *client)
 	if (IS_ERR(gp->enable_gpio))
 		return dev_err_probe(dev, PTR_ERR(gp->enable_gpio),
 				     "failed to get enable GPIO\n");
+
+	/* Runs on probe failure and on unbind, before the GPIO is released. */
+	ret = devm_add_action_or_reset(dev, gp7101_bl_disable, gp);
+	if (ret)
+		return ret;
 
 	gp->inverted = device_property_read_bool(dev, "lckfb,pwm-inverted");
 	device_property_read_u32(dev, "default-brightness", &brightness);
