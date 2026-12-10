@@ -3843,6 +3843,7 @@ static int hdmirx_register_audio_device(struct rk_hdmirx_dev *hdmirx_dev)
 		.ops = &hdmirx_audio_codec_ops,
 		.spdif = 1,
 		.i2s = 1,
+		.receiver = 1,
 		.max_i2s_channels = 8,
 		.data = hdmirx_dev,
 	};
