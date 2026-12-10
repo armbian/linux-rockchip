@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2023 Rockchip Electronics Co., Ltd.
+ * Copyright (c) 2026 LCKFB <lckfb@sz-jlc.com>
+ */
+
+/* HDMI capture uses the default DMA pool below 4 GiB. */
+&{/reserved-memory/cma} {
+	size = <0 0x10000000>;
+	alloc-ranges = <0 0 1 0>;
+};
+
+/ {
+	hdmiin-sound {
+		compatible = "rockchip,hdmi";
+		rockchip,mclk-fs = <128>;
+		rockchip,format = "i2s";
+		rockchip,bitclock-master = <&hdmirx_ctrler>;
+		rockchip,frame-master = <&hdmirx_ctrler>;
+		rockchip,card-name = "rockchip,hdmiin";
+		rockchip,cpu = <&i2s7_8ch>;
+		rockchip,codec = <&hdmirx_ctrler 0>;
+		rockchip,jack-det;
+	};
+};
+
+&hdmirx_ctrler {
+	status = "okay";
+
+	#sound-dai-cells = <1>;
+	/* Effective level used to trigger HPD: 0-low, 1-high */
+	hpd-trigger-level = <1>;
+	hdmirx-det-gpios = <&gpio2 RK_PC5 GPIO_ACTIVE_LOW>;
+	pinctrl-names = "default";
+	/* CEC is wired to GPIO4_B5. GPIO3_D1 resets the mini-PCIe slot. */
+	pinctrl-0 = <&hdmim0_rx_cec &hdmim1_rx_scl &hdmim1_rx_sda
+		     &hdmim1_rx_hpdin &hdmirx_det>;
+	cec-enable;
+};
+
+&i2s7_8ch {
+	status = "okay";
+};
+
+&pinctrl {
+	hdmi {
+		hdmirx_det: hdmirx-det {
+			rockchip,pins = <2 RK_PC5 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};
