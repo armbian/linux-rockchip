@@ -198,6 +198,19 @@ struct panthor_device {
 
 		/** @recovery_needed: True when a resume attempt failed. */
 		atomic_t recovery_needed;
+
+		/**
+		 * @soft_reset_on_suspend: Always soft-reset the GPU when suspending.
+		 *
+		 * On Rockchip RK3538/RK3539 the GPU power domain is always-on, so a
+		 * suspend never resets the GPU. After the default fast suspend (MCU
+		 * halted, only the L2 powered off), the MCU then fails to boot on
+		 * resume ("Failed to boot MCU (status=fatal)", and both the fast
+		 * and the slow reset that follow fail too). Force a slow reset:
+		 * soft-reset the GPU on suspend and reload the FW on resume, as if
+		 * the power domain had been cut.
+		 */
+		bool soft_reset_on_suspend;
 	} pm;
 
 	/** @profile_mask: User-set profiling flags for job accounting. */
