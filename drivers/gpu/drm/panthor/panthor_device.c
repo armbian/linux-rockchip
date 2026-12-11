@@ -4,6 +4,7 @@
 /* Copyright 2023 Collabora ltd. */
 
 #include <linux/clk.h>
+#include <linux/of.h>
 #include <linux/mm.h>
 #include <linux/platform_device.h>
 #include <linux/pm_domain.h>
@@ -18,6 +19,7 @@
 #include "panthor_device.h"
 #include "panthor_fw.h"
 #include "panthor_gpu.h"
+#include "panthor_hw.h"
 #include "panthor_mmu.h"
 #include "panthor_regs.h"
 #include "panthor_sched.h"
@@ -182,6 +184,9 @@ int panthor_device_init(struct panthor_device *ptdev)
 	if (ret)
 		return ret;
 
+	ptdev->pm.soft_reset_on_suspend =
+		of_device_is_compatible(ptdev->base.dev->of_node, "rockchip,rk3538-mali");
+
 	ret = drmm_mutex_init(&ptdev->base, &ptdev->pm.mmio_lock);
 	if (ret)
 		return ret;
@@ -249,6 +254,10 @@ int panthor_device_init(struct panthor_device *ptdev)
 		if (ret)
 			return ret;
 	}
+
+	ret = panthor_hw_init(ptdev);
+	if (ret)
+		goto err_rpm_put;
 
 	ret = panthor_gpu_init(ptdev);
 	if (ret)
@@ -574,6 +583,19 @@ int panthor_device_suspend(struct device *dev)
 		panthor_sched_suspend(ptdev);
 		panthor_fw_suspend(ptdev);
 		panthor_mmu_suspend(ptdev);
+
+		/*
+		 * The soft reset below doesn't write back the GPU caches, so clean
+		 * and invalidate them first: anything the GPU wrote that is still in
+		 * L2 would be lost. Then force the slow reset (panthor_fw_suspend()
+		 * may have picked a fast one).
+		 */
+		if (ptdev->pm.soft_reset_on_suspend) {
+			panthor_gpu_flush_caches(ptdev, CACHE_CLEAN | CACHE_INV,
+						 CACHE_CLEAN | CACHE_INV, 0);
+			ptdev->reset.fast = false;
+		}
+
 		panthor_gpu_suspend(ptdev);
 		drm_dev_exit(cookie);
 	}
