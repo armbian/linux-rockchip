@@ -398,7 +398,7 @@
 		interrupt-parent = <&gpio3>;
 		interrupts = <RK_PC0 IRQ_TYPE_LEVEL_LOW>;
 		irq-gpios = <&gpio3 RK_PC0 GPIO_ACTIVE_HIGH>;
-		reset-gpios = <&gpio1 RK_PA7 GPIO_ACTIVE_LOW>;
+		reset-gpios = <&gpio1 RK_PA7 GPIO_ACTIVE_HIGH>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&dsi0_touch_int>;
 		/*
