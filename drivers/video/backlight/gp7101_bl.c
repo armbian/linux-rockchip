@@ -61,6 +61,13 @@ static void gp7101_bl_disable(void *data)
 {
 	struct gp7101_bl *gp = data;
 
+	/*
+	 * The backlight core does not call update_status on unregister, so
+	 * switch the PWM off here: without an enable GPIO it is the only
+	 * way to turn the backlight off. Drop the GPIO even if this fails.
+	 */
+	i2c_smbus_write_byte_data(gp->client, GP7101_REG_PWM8,
+				  gp->inverted ? 255 : 0);
 	gpiod_set_value_cansleep(gp->enable_gpio, 0);
 }
 
@@ -90,12 +97,13 @@ static int gp7101_bl_probe(struct i2c_client *client)
 		return dev_err_probe(dev, PTR_ERR(gp->enable_gpio),
 				     "failed to get enable GPIO\n");
 
+	gp->inverted = device_property_read_bool(dev, "lckfb,pwm-inverted");
+
 	/* Runs on probe failure and on unbind, before the GPIO is released. */
 	ret = devm_add_action_or_reset(dev, gp7101_bl_disable, gp);
 	if (ret)
 		return ret;
 
-	gp->inverted = device_property_read_bool(dev, "lckfb,pwm-inverted");
 	device_property_read_u32(dev, "default-brightness", &brightness);
 
 	props.type = BACKLIGHT_RAW;
