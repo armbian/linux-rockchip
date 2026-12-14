@@ -429,11 +429,12 @@
 	status = "okay";
 };
 
+/* eMMC as the factory Android DT: HS200 at 150 MHz (HS400 fails on some eMCP parts) */
 &sdhci {
 	max-frequency = <150000000>;
+	/delete-property/ mmc-hs400-1_8v;
 	/delete-property/ mmc-hs400-enhanced-strobe;
 	mmc-hs200-1_8v;
-	mmc-hs400-1_8v;
 	fixed-emmc-driver-type = <4>;
 };
 
