@@ -27,8 +27,8 @@
 				regulator-max-microvolt = <3300000>;
 				enable-active-high;
 				gpio = <&CAMX_PWR_GPIO>;
-				regulator-boot-on;
-				regulator-always-on;
+				startup-delay-us = <100000>;
+				off-on-delay-us = <500000>;
 			};
 #endif
 

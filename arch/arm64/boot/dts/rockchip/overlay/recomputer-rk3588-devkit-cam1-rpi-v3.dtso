@@ -11,7 +11,7 @@
 #define CAMX_SDITF rkcif_mipi_lvds4_sditf
 
 /* power rails */
-#define CAMX_PWR_GPIO gpio3 RK_PB0 GPIO_ACTIVE_HIGH
+#define CAMX_PWR_GPIO gpio2 RK_PB6 GPIO_ACTIVE_HIGH
 #define CAMX_PWR_NODE cam1-pwr
 #define CAMX_RST_GPIO gpio0 RK_PB7 GPIO_ACTIVE_HIGH
 #define CAMX_RST_NODE cam1-rst

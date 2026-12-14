@@ -10,7 +10,6 @@
 
 #define CAT(a,b) a##b
 #define XCAT(a,b) CAT(a,b)
-#define CAMX_RST XCAT(XCAT(cam, CAMX_IDX), _rst)
 #define CAMX_PWR XCAT(XCAT(cam, CAMX_IDX), _pwr)
 #define CAMX_24M CAMX_CLK
 
@@ -28,9 +27,8 @@
 			XCAT(dw9817_, CAMX_IDX): dw9817@c {
 				compatible = CAMX_VCM_COMPAT;
 				reg = <0x0c>;
-				VDD-supply = <&CAMX_RST>;
-#ifdef CAMX_PWR_RAIL
-				power-supply = <&CAMX_PWR>;
+#ifdef CAMX_PWR_GPIO
+				avdd-supply = <&CAMX_PWR>;
 #endif
 				rockchip,camera-module-index = <CAMX_IDX>;
 				rockchip,vcm-start-current = <37>;
