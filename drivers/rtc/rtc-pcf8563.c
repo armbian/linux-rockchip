@@ -465,13 +465,15 @@ static int pcf8563_wdt_set_timeout(struct watchdog_device *wdd,
 	struct i2c_client *client = to_i2c_client(wdd->parent);
 	int ret;
 
-	wdd->timeout = timeout;
-
 	if (watchdog_active(wdd)) {
 		ret = pcf8563_wdt_program(client, timeout, true);
 		if (ret)
 			return ret;
 	}
+
+	/* Commit only after the hardware took it: the core keeps a
+	 * stale timeout on failure, making pings program a wrong countdown. */
+	wdd->timeout = timeout;
 
 	/* Report the achieved value: above 255 s the 1/60 Hz source has
 	 * minute granularity, so the hardware expires later than asked */
