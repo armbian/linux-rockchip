@@ -19,7 +19,7 @@
 				reg = <0x10>;
 				clocks = <&CAMX_24M>;
 				clock-names = "xvclk";
-				vana-supply = <&CAMX_PWR>;
+				VANA-supply = <&CAMX_PWR>;
 				rockchip,camera-module-index = <CAMX_IDX>;
 				rockchip,camera-module-facing = "back";
 				rockchip,camera-module-name = "rpi-camera-v2";
