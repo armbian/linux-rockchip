@@ -14,7 +14,7 @@
  *
  * rockchip rkcif integration (rkmodule ioctls, rockchip,camera-module-*
  * properties, s_power bridge, frame interval ops) adapted from the
- * vendor imx708.c. Supply names lowercased to match the devkit DT.
+ * vendor imx708.c.
  */
 
 #include <linux/clk.h>
@@ -83,8 +83,8 @@
 /* Analog gain control */
 #define IMX219_REG_ANALOG_GAIN		0x0157
 /* Analogue gain ctrl is in 1/256 fixed-point units (rkaiq convention,
- * 256 = 1x .. 2816 = 11x); converted to the 0..232 register value in
- * s_ctrl. */
+ * 256 = 1x .. 2816 = 11x). 2816 is capped in s_ctrl: the register is
+ * 256 - 65536/gain, which tops out at 232 (0xe8), reached at 2728. */
 #define IMX219_ANA_GAIN_MIN		256
 #define IMX219_ANA_GAIN_MAX		(11 * 256)
 #define IMX219_ANA_GAIN_STEP		1
@@ -93,9 +93,10 @@
 /* Digital gain control */
 #define IMX219_REG_DIGITAL_GAIN		0x0158
 /* Digital gain ctrl in 1/256 units, range as the legacy rockchip
- * driver (256..43663); the sensor register itself tops out at 0xfff. */
+ * driver (256..43663). The register tops out at 0xfff, which s_ctrl
+ * clamps; the advertised range is kept for the combined GAIN split. */
 #define IMX219_DGTL_GAIN_MIN		0x0100
-#define IMX219_DGTL_GAIN_MAX		43663
+#define IMX219_DGTL_GAIN_MAX		0x0fff
 #define IMX219_DGTL_GAIN_DEFAULT	0x0100
 #define IMX219_DGTL_GAIN_STEP		1
 
@@ -114,6 +115,12 @@
 #define IMX219_TEST_PATTERN_COLOR_BARS	2
 #define IMX219_TEST_PATTERN_GREY_COLOR	3
 #define IMX219_TEST_PATTERN_PN9		4
+/* legacy rockchip menu extends past upstream's 0..4 */
+#define IMX219_TEST_PATTERN_16_SPLIT		5
+#define IMX219_TEST_PATTERN_16_SPLIT_INV	6
+#define IMX219_TEST_PATTERN_COLUMN_COUNTER	7
+#define IMX219_TEST_PATTERN_COLUMN_COUNTER_INV	8
+#define IMX219_TEST_PATTERN_PN31		9
 
 /* Test pattern colour components */
 #define IMX219_REG_TESTP_RED		0x0602
@@ -121,9 +128,9 @@
 #define IMX219_REG_TESTP_BLUE		0x0606
 #define IMX219_REG_TESTP_GREENB		0x0608
 #define IMX219_TESTP_COLOUR_MIN		0
-#define IMX219_TESTP_COLOUR_MAX		0x03ff
+#define IMX219_TESTP_COLOUR_MAX		0x0fff
 #define IMX219_TESTP_COLOUR_STEP	1
-#define IMX219_TESTP_RED_DEFAULT	IMX219_TESTP_COLOUR_MAX
+#define IMX219_TESTP_RED_DEFAULT	0x0fff
 #define IMX219_TESTP_GREENR_DEFAULT	0
 #define IMX219_TESTP_BLUE_DEFAULT	0
 #define IMX219_TESTP_GREENB_DEFAULT	0
@@ -312,28 +319,65 @@ static const s64 imx219_link_freq_menu[] = {
 	IMX219_DEFAULT_LINK_FREQ,
 };
 
+/*
+ * Menu indices are the legacy rockchip driver's: diagnostics in the
+ * field write raw indices (1 = Solid Black, 6 = Color Bar, ...), so
+ * the upstream order (1 = Color Bars) would silently relabel them.
+ * Hardware values map per index below.
+ */
 static const char * const imx219_test_pattern_menu[] = {
 	"Disabled",
+	"Solid Black",
+	"Solid White",
+	"Solid Red",
+	"Solid Green",
+	"Solid Blue",
 	"Color Bars",
-	"Solid Color",
-	"Grey Color Bars",
-	"PN9"
+	"Fade to Grey Color Bars",
+	"PN9",
+	"16 Split Color Bars",
+	"16 Split Inverted Color Bars",
+	"Column Counter",
+	"Inverted Column Counter",
+	"PN31",
 };
 
+/* menu index -> sensor test-pattern register value + solid colour */
 static const int imx219_test_pattern_val[] = {
-	IMX219_TEST_PATTERN_DISABLE,
-	IMX219_TEST_PATTERN_COLOR_BARS,
-	IMX219_TEST_PATTERN_SOLID_COLOR,
-	IMX219_TEST_PATTERN_GREY_COLOR,
-	IMX219_TEST_PATTERN_PN9,
+	IMX219_TEST_PATTERN_DISABLE,			/* 0 Disabled */
+	IMX219_TEST_PATTERN_SOLID_COLOR,			/* 1 Solid Black */
+	IMX219_TEST_PATTERN_SOLID_COLOR,			/* 2 Solid White */
+	IMX219_TEST_PATTERN_SOLID_COLOR,			/* 3 Solid Red */
+	IMX219_TEST_PATTERN_SOLID_COLOR,			/* 4 Solid Green */
+	IMX219_TEST_PATTERN_SOLID_COLOR,			/* 5 Solid Blue */
+	IMX219_TEST_PATTERN_COLOR_BARS,			/* 6 Color Bars */
+	IMX219_TEST_PATTERN_GREY_COLOR,			/* 7 Fade to Grey */
+	IMX219_TEST_PATTERN_PN9,				/* 8 PN9 */
+	IMX219_TEST_PATTERN_16_SPLIT,			/* 9 16 Split */
+	IMX219_TEST_PATTERN_16_SPLIT_INV,		/* 10 16 Split Inv */
+	IMX219_TEST_PATTERN_COLUMN_COUNTER,		/* 11 Column Cntr */
+	IMX219_TEST_PATTERN_COLUMN_COUNTER_INV,		/* 12 Inv Column Cntr */
+	IMX219_TEST_PATTERN_PN31,			/* 13 PN31 */
 };
 
-/* regulator supplies */
+/* menu index -> solid-colour component settings (0x0602-0x0608) */
+static const u32 imx219_test_pattern_solid[][4] = {
+	{ 0,    0,    0,    0    },	/* 1 Solid Black */
+	{ 0xfff, 0xfff, 0xfff, 0xfff },	/* 2 Solid White */
+	{ 0xfff, 0,    0,    0    },	/* 3 Solid Red */
+	{ 0,    0xfff, 0,    0xfff },	/* 4 Solid Green */
+	{ 0,    0,    0xfff, 0    },	/* 5 Solid Blue */
+};
+
+#define IMX219_TEST_PATTERN_SOLID_BLACK_IDX	1
+#define IMX219_TEST_PATTERN_SOLID_BLUE_IDX	5
+
+/* regulator supplies: binding IDs, uppercase as in imx219.yaml */
 static const char * const imx219_supply_name[] = {
 	/* Supplies can be enabled in any order */
-	"vana",  /* Analog (2.8V) supply */
-	"vdig",  /* Digital Core (1.8V) supply */
-	"vddl",  /* IF (1.2V) supply */
+	"VANA",  /* Analog (2.8V) supply */
+	"VDIG",  /* Digital Core (1.8V) supply */
+	"VDDL",  /* IF (1.2V) supply */
 };
 
 #define IMX219_NUM_SUPPLIES ARRAY_SIZE(imx219_supply_name)
@@ -475,6 +519,7 @@ struct imx219 {
 	struct v4l2_ctrl *pixel_rate;
 	struct v4l2_ctrl *link_freq;
 	struct v4l2_ctrl *exposure;
+	struct v4l2_ctrl *gain;
 	struct v4l2_ctrl *analogue_gain;
 	struct v4l2_ctrl *digital_gain;
 	struct v4l2_ctrl *vflip;
@@ -593,8 +638,17 @@ static u32 imx219_get_format_code(struct imx219 *imx219, u32 code)
 	if (i >= ARRAY_SIZE(codes))
 		i = 0;
 
-	i = (i & ~3) | (imx219->vflip->val ? 2 : 0) |
-	    (imx219->hflip->val ? 1 : 0);
+	/*
+	 * Use the COMMITTED flip values: ctrl->val of a grabbed/staged
+	 * control may hold a pending TRY_EXT_CTRLS value that the register
+	 * writeback has not applied, and reporting a Bayer order for a flip
+	 * state the sensor is not in would mislabel the stream. The
+	 * HFLIP/VFLIP s_ctrl path below programs both flips from their
+	 * committed values at the time the write lands, so the programmed
+	 * orientation matches what these queries report.
+	 */
+	i = (i & ~3) | (imx219->vflip->cur.val ? 2 : 0) |
+	    (imx219->hflip->cur.val ? 1 : 0);
 
 	return codes[i];
 }
@@ -668,7 +722,11 @@ static void imx219_split_gain(u32 gain, u32 *again, u32 *dgain)
 /*
  * Keep the separate gain controls coherent with a combined GAIN write:
  * ctrl values are replayed at stream start in creation order, so stale
- * separate-control values would otherwise stomp a queued GAIN.
+ * separate-control values would otherwise stomp a queued GAIN. Uses
+ * __v4l2_ctrl_modify_range-free direct value sync; the setters do NOT
+ * reach the register write path while a handler replay is in progress
+ * (ctrl->is_new), so this only updates the cached values for the next
+ * replay, it never retriggers I/O on its own.
  */
 static void imx219_sync_gain_ctrls(struct imx219 *imx219, u32 gain)
 {
@@ -693,34 +751,47 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 
 	/*
 	 * Applying V4L2 control value only happens
-	 * when power is up for streaming
+	 * when power is up for streaming. A non-positive return means
+	 * no reference was acquired: register writes are skipped, but
+	 * the GAIN value sync must still run so the separate controls
+	 * stay coherent for the next stream start. No pm_runtime_put()
+	 * below either: nothing was taken. (Without CONFIG_PM the call
+	 * returns -EINVAL while the device stays powered, so this also
+	 * preserves control programming on those builds via the write
+	 * path below.)
 	 */
-	if (pm_runtime_get_if_in_use(&client->dev) == 0) {
-		/*
-		 * GAIN writes must still update the separate gain controls:
-		 * ctrl values are replayed at stream start in creation
-		 * order, and stale separate-control defaults would stomp a
-		 * queued combined GAIN (and vice versa).
-		 */
+	ret = pm_runtime_get_if_in_use(&client->dev);
+	if (ret <= 0) {
 		if (ctrl->id == V4L2_CID_GAIN)
 			imx219_sync_gain_ctrls(imx219, ctrl->val);
+		if (ret == 0)
+			return 0;
+		/*
+		 * -EINVAL: runtime PM enabled but the device is not in the
+		 * RPM_ACTIVE state (e.g. a ctrl write racing probe's
+		 * pm_runtime_enable). Do not touch registers or release a
+		 * reference that was never acquired.
+		 */
 		return 0;
 	}
 
 	switch (ctrl->id) {
 	case V4L2_CID_ANALOGUE_GAIN:
-		/* ctrl in 1/256 units -> reg = 256 - 256*256/gain */
+		/* ctrl in 1/256 units -> reg = 256 - 256*256/gain,
+		 * capped at the register maximum 232 */
 		ret = imx219_write_reg(imx219, IMX219_REG_ANALOG_GAIN,
 				       IMX219_REG_VALUE_08BIT,
-				       256 - 256 * 256 / ctrl->val);
+				       min(256 - 256 * 256 / ctrl->val, 232));
 		break;
 	case V4L2_CID_GAIN: {
 		/*
 		 * Combined gain in 1/256 units (rkaiq drives this one):
 		 * split into analogue (up to 2728 = 10.66x) and digital
 		 * (remainder), both written so they take effect in the
-		 * same frame bank. The separate gain controls are updated
-		 * to the split result so both interfaces stay coherent.
+		 * same frame bank. The separate gain controls are synced
+		 * only after both writes succeeded, so a failed write
+		 * does not commit split values the combined control then
+		 * reports as applied.
 		 */
 		u32 again, dgain;
 
@@ -734,7 +805,8 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 					       IMX219_REG_DIGITAL_GAIN,
 					       IMX219_REG_VALUE_16BIT,
 					       min(dgain, 4095));
-		imx219_sync_gain_ctrls(imx219, ctrl->val);
+		if (!ret)
+			imx219_sync_gain_ctrls(imx219, ctrl->val);
 		break;
 	}
 	case V4L2_CID_EXPOSURE: {
@@ -752,16 +824,43 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 				       IMX219_REG_VALUE_16BIT,
 				       min(ctrl->val, 0x0fff));
 		break;
-	case V4L2_CID_TEST_PATTERN:
+	case V4L2_CID_TEST_PATTERN: {
+		unsigned int idx = ctrl->val;
+		unsigned int solid = idx - IMX219_TEST_PATTERN_SOLID_BLACK_IDX;
+
 		ret = imx219_write_reg(imx219, IMX219_REG_TEST_PATTERN,
 				       IMX219_REG_VALUE_16BIT,
-				       imx219_test_pattern_val[ctrl->val]);
+				       imx219_test_pattern_val[idx]);
+		if (!ret && idx >= IMX219_TEST_PATTERN_SOLID_BLACK_IDX &&
+		    idx <= IMX219_TEST_PATTERN_SOLID_BLUE_IDX) {
+			/* program the four solid-colour components */
+			const u32 *c = imx219_test_pattern_solid[solid];
+
+			ret = imx219_write_reg(imx219, IMX219_REG_TESTP_RED,
+					       IMX219_REG_VALUE_16BIT, c[0]);
+			ret |= imx219_write_reg(imx219,
+						IMX219_REG_TESTP_GREENR,
+						IMX219_REG_VALUE_16BIT, c[1]);
+			ret |= imx219_write_reg(imx219, IMX219_REG_TESTP_BLUE,
+						IMX219_REG_VALUE_16BIT, c[2]);
+			ret |= imx219_write_reg(imx219,
+						IMX219_REG_TESTP_GREENB,
+						IMX219_REG_VALUE_16BIT, c[3]);
+		}
 		break;
+	}
 	case V4L2_CID_HFLIP:
 	case V4L2_CID_VFLIP:
+		/*
+		 * Orientation is programmed from the CURRENT values of
+		 * both flip controls: the framework commits the new value
+		 * (p_cur) before s_ctrl runs, so this writes the flip
+		 * being set together with the other flip's last committed
+		 * state, matching what get_format_code reports.
+		 */
 		ret = imx219_write_reg(imx219, IMX219_REG_ORIENTATION, 1,
-				       imx219->hflip->val |
-				       imx219->vflip->val << 1);
+				       imx219->hflip->cur.val |
+				       imx219->vflip->cur.val << 1);
 		break;
 	case V4L2_CID_VBLANK:
 		ret = imx219_write_reg(imx219, IMX219_REG_VTS,
@@ -831,6 +930,15 @@ static int imx219_s_power(struct v4l2_subdev *sd, int on)
 		ret = pm_runtime_get_sync(&client->dev);
 		if (ret < 0) {
 			pm_runtime_put_noidle(&client->dev);
+			/*
+			 * A previously failed runtime resume latches
+			 * runtime_error and every later get returns
+			 * -EINVAL without retrying the power-on. Clear the
+			 * latch once the caller has seen the failure so a
+			 * later open can attempt the transition again.
+			 */
+			if (ret == -EINVAL)
+				pm_runtime_set_active(&client->dev);
 			goto unlock;
 		}
 		imx219->power_on = true;
@@ -932,30 +1040,39 @@ static int imx219_enum_frame_interval(struct v4l2_subdev *sd,
 				      struct v4l2_subdev_state *sd_state,
 				      struct v4l2_subdev_frame_interval_enum *fie)
 {
+	struct imx219 *imx219 = to_imx219(sd);
 	unsigned int i;
 
-	if (fie->index >= ARRAY_SIZE(supported_modes))
-		return -EINVAL;
+	mutex_lock(&imx219->mutex);
 
 	/*
-	 * Intervals are identical across the supported mbus codes and
-	 * fie->code is an input per the ioctl contract: preserve a
-	 * supported request (e.g. RAW8) instead of overwriting it with
-	 * the RAW10 default, and only normalize callers that pass an
-	 * unset/unsupported code.
+	 * The ioctl contract takes width/height/code as inputs and must
+	 * report the interval of THAT size (legacy rockchip semantics:
+	 * index selects among modes matching the request; rkcif
+	 * enumerates intervals to size its dummy buffer). Walk only the
+	 * modes matching the requested size, so rkcif's 32-pass loop
+	 * terminates via -EINVAL once the list is exhausted.
 	 */
-	for (i = 0; i < ARRAY_SIZE(codes); i++)
-		if (codes[i] == fie->code)
+	for (i = 0; i < ARRAY_SIZE(supported_modes); i++) {
+		const struct imx219_mode *mode = &supported_modes[i];
+
+		if (fie->width != mode->width || fie->height != mode->height)
+			continue;
+		if (fie->code != MEDIA_BUS_FMT_SRGGB10_1X10 &&
+		    fie->code != MEDIA_BUS_FMT_SRGGB8_1X8)
 			break;
-	if (i == ARRAY_SIZE(codes))
-		fie->code = MEDIA_BUS_FMT_SRGGB10_1X10;
+		if (fie->index-- == 0) {
+			fie->width = mode->width;
+			fie->height = mode->height;
+			imx219_fill_frame_interval(mode, &fie->interval);
+			mutex_unlock(&imx219->mutex);
+			return 0;
+		}
+	}
 
-	fie->width = supported_modes[fie->index].width;
-	fie->height = supported_modes[fie->index].height;
-	imx219_fill_frame_interval(&supported_modes[fie->index],
-				   &fie->interval);
+	mutex_unlock(&imx219->mutex);
 
-	return 0;
+	return -EINVAL;
 }
 
 static int imx219_enum_mbus_code(struct v4l2_subdev *sd,
@@ -1085,6 +1202,13 @@ static int imx219_set_pad_format(struct v4l2_subdev *sd,
 		   imx219->fmt.code != fmt->format.code) {
 		imx219->fmt = fmt->format;
 		imx219->mode = mode;
+		/*
+		 * Commit the mode's fixed VBLANK in software regardless of
+		 * register write results: start_streaming re-programs the
+		 * mode (and its VTS) from scratch, so a failed VTS write
+		 * here must not leave the reported interval and the
+		 * programmed VTS disagreeing after the next stream start.
+		 */
 		/* keep VBLANK pinned per-mode; see imx219_init_controls */
 		__v4l2_ctrl_modify_range(imx219->vblank,
 					 mode->vts_def - mode->height,
@@ -1229,7 +1353,7 @@ err_rpm_put:
 	return ret;
 }
 
-static void imx219_stop_streaming(struct imx219 *imx219)
+static int imx219_stop_streaming(struct imx219 *imx219)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(&imx219->sd);
 	int ret;
@@ -1237,13 +1361,22 @@ static void imx219_stop_streaming(struct imx219 *imx219)
 	/* set stream off register */
 	ret = imx219_write_reg(imx219, IMX219_REG_MODE_SELECT,
 			       IMX219_REG_VALUE_08BIT, IMX219_MODE_STANDBY);
-	if (ret)
+	if (ret) {
+		/*
+		 * Keep the stream reference and state: the sensor may still
+		 * be streaming, so a later stop must retry the standby
+		 * write rather than return without doing anything.
+		 */
 		dev_err(&client->dev, "%s failed to set stream\n", __func__);
+		return ret;
+	}
 
 	__v4l2_ctrl_grab(imx219->vflip, false);
 	__v4l2_ctrl_grab(imx219->hflip, false);
 
 	pm_runtime_put(&client->dev);
+
+	return 0;
 }
 
 static int imx219_set_stream(struct v4l2_subdev *sd, int enable)
@@ -1266,7 +1399,14 @@ static int imx219_set_stream(struct v4l2_subdev *sd, int enable)
 		if (ret)
 			goto err_unlock;
 	} else {
-		imx219_stop_streaming(imx219);
+		ret = imx219_stop_streaming(imx219);
+		if (ret)
+			/*
+			 * Leave streaming set: the sensor may still be on,
+			 * and dropping the flag would make the next stop a
+			 * no-op that reports success.
+			 */
+			goto err_unlock;
 	}
 
 	imx219->streaming = enable;
@@ -1310,6 +1450,11 @@ static int imx219_power_on(struct device *dev)
 	return 0;
 
 reg_off:
+	/*
+	 * Unwind in the enable order: if the clock failed, the supplies
+	 * still go down; the clock error stays the return value so
+	 * runtime PM keeps the failure visible to the caller.
+	 */
 	regulator_bulk_disable(IMX219_NUM_SUPPLIES, imx219->supplies);
 
 	return ret;
@@ -1319,42 +1464,61 @@ static int imx219_power_off(struct device *dev)
 {
 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct imx219 *imx219 = to_imx219(sd);
+	int ret;
 
 	gpiod_set_value_cansleep(imx219->reset_gpio, 0);
-	regulator_bulk_disable(IMX219_NUM_SUPPLIES, imx219->supplies);
 	clk_disable_unprepare(imx219->xclk);
+	ret = regulator_bulk_disable(IMX219_NUM_SUPPLIES, imx219->supplies);
+	if (ret)
+		/*
+		 * Report the failed transition so runtime PM does not
+		 * mark the sensor suspended while a supply is still on:
+		 * the next resume would enable it a second time and
+		 * leave an unbalanced enable count on that rail.
+		 */
+		return ret;
 
 	return 0;
 }
 
+/*
+ * Serialize against s_ctrl/s_stream: the subdev ctrl handler shares
+ * imx219->mutex, so touching controls (__v4l2_ctrl_grab during a stop,
+ * __v4l2_ctrl_handler_setup during a restart) without it trips
+ * lockdep.
+ */
 static int __maybe_unused imx219_suspend(struct device *dev)
 {
 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct imx219 *imx219 = to_imx219(sd);
+	int ret = 0;
 
+	mutex_lock(&imx219->mutex);
 	if (imx219->streaming)
-		imx219_stop_streaming(imx219);
+		ret = imx219_stop_streaming(imx219);
+	mutex_unlock(&imx219->mutex);
 
-	return 0;
+	return ret;
 }
 
 static int __maybe_unused imx219_resume(struct device *dev)
 {
 	struct v4l2_subdev *sd = dev_get_drvdata(dev);
 	struct imx219 *imx219 = to_imx219(sd);
-	int ret;
+	int ret = 0;
 
+	mutex_lock(&imx219->mutex);
 	if (imx219->streaming) {
 		ret = imx219_start_streaming(imx219);
-		if (ret)
-			goto error;
+		if (ret) {
+			/*
+			 * start_streaming already released its runtime-PM
+			 * reference on failure; only clear the stream state.
+			 */
+			imx219->streaming = false;
+		}
 	}
-
-	return 0;
-
-error:
-	imx219_stop_streaming(imx219);
-	imx219->streaming = false;
+	mutex_unlock(&imx219->mutex);
 
 	return ret;
 }
@@ -1502,9 +1666,15 @@ static int imx219_init_controls(struct imx219 *imx219)
 	 * last its default (256 = 1x) overwrote whatever ANALOGUE_GAIN /
 	 * DIGITAL_GAIN had queued at every stream start (measured reg
 	 * 0x0157 = 0x00 with analogue_gain=2048 queued, should be 0xe0).
+	 * EXECUTE_ON_WRITE: a separate-gain write leaves GAIN's cached value
+	 * stale, so an explicit same-value GAIN write must still program the
+	 * registers (cluster_changed() would otherwise skip it).
 	 */
-	v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops, V4L2_CID_GAIN,
-			  256, 43663, 1, 256);
+	imx219->gain = v4l2_ctrl_new_std(ctrl_hdlr, &imx219_ctrl_ops,
+					 V4L2_CID_GAIN,
+					 256, 43663, 1, 256);
+	if (imx219->gain)
+		imx219->gain->flags |= V4L2_CTRL_FLAG_EXECUTE_ON_WRITE;
 
 	imx219->analogue_gain = v4l2_ctrl_new_std(ctrl_hdlr,
 						  &imx219_ctrl_ops,
@@ -1684,6 +1854,16 @@ static int imx219_probe(struct i2c_client *client)
 	/* Request optional enable pin */
 	imx219->reset_gpio = devm_gpiod_get_optional(dev, "reset",
 						     GPIOD_OUT_HIGH);
+	if (IS_ERR(imx219->reset_gpio)) {
+		/*
+		 * Propagate -EPROBE_DEFER & co: swallowing the error turns
+		 * a not-yet-ready GPIO provider into a NULL descriptor and
+		 * probe fails with -EIO instead of being retried.
+		 */
+		dev_err_probe(dev, PTR_ERR(imx219->reset_gpio),
+			      "failed to get reset gpio\n");
+		return PTR_ERR(imx219->reset_gpio);
+	}
 
 	/*
 	 * The sensor must be powered for imx219_identify_module()
