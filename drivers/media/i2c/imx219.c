@@ -750,15 +750,15 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 	 */
 
 	/*
-	 * Applying V4L2 control value only happens
-	 * when power is up for streaming. A non-positive return means
-	 * no reference was acquired: register writes are skipped, but
-	 * the GAIN value sync must still run so the separate controls
-	 * stay coherent for the next stream start. No pm_runtime_put()
-	 * below either: nothing was taken. (Without CONFIG_PM the call
-	 * returns -EINVAL while the device stays powered, so this also
-	 * preserves control programming on those builds via the write
-	 * path below.)
+	 * Applying V4L2 control value only happens when power is up for
+	 * streaming. ret == 0: device is runtime-suspended, skip register
+	 * writes but keep the GAIN value sync so the separate controls stay
+	 * coherent for the next stream start (no pm_runtime_put() below —
+	 * nothing was taken). ret == -EINVAL: either CONFIG_PM is off, in
+	 * which case the device stays powered and the writes below remain
+	 * valid, or the device is not RPM_ACTIVE while runtime PM is on
+	 * (ctrl write racing probe's pm_runtime_enable) — skip the I/O only
+	 * in the latter case.
 	 */
 	ret = pm_runtime_get_if_in_use(&client->dev);
 	if (ret <= 0) {
@@ -766,13 +766,8 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 			imx219_sync_gain_ctrls(imx219, ctrl->val);
 		if (ret == 0)
 			return 0;
-		/*
-		 * -EINVAL: runtime PM enabled but the device is not in the
-		 * RPM_ACTIVE state (e.g. a ctrl write racing probe's
-		 * pm_runtime_enable). Do not touch registers or release a
-		 * reference that was never acquired.
-		 */
-		return 0;
+		if (IS_ENABLED(CONFIG_PM))
+			return 0;
 	}
 
 	switch (ctrl->id) {
@@ -833,7 +828,13 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 				       imx219_test_pattern_val[idx]);
 		if (!ret && idx >= IMX219_TEST_PATTERN_SOLID_BLACK_IDX &&
 		    idx <= IMX219_TEST_PATTERN_SOLID_BLUE_IDX) {
-			/* program the four solid-colour components */
+			/*
+			 * program the four solid-colour components AFTER
+			 * the pattern value: handler replay runs the four
+			 * component controls after the menu control, so
+			 * writing them here before the pattern risks a
+			 * stale default pair overwriting the selection.
+			 */
 			const u32 *c = imx219_test_pattern_solid[solid];
 
 			ret = imx219_write_reg(imx219, IMX219_REG_TESTP_RED,
@@ -852,15 +853,19 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_HFLIP:
 	case V4L2_CID_VFLIP:
 		/*
-		 * Orientation is programmed from the CURRENT values of
-		 * both flip controls: the framework commits the new value
-		 * (p_cur) before s_ctrl runs, so this writes the flip
-		 * being set together with the other flip's last committed
-		 * state, matching what get_format_code reports.
+		 * Orientation is programmed from the NEW value of the
+		 * control being written (ctrl->val, staged in p_new before
+		 * s_ctrl runs) and the last committed value (cur.val) of the
+		 * other flip: the framework commits p_new to p_cur only
+		 * after this callback returns, so reading cur.val for the
+		 * flip being set would program the old state. Matches what
+		 * get_format_code reports once the change commits.
 		 */
 		ret = imx219_write_reg(imx219, IMX219_REG_ORIENTATION, 1,
-				       imx219->hflip->cur.val |
-				       imx219->vflip->cur.val << 1);
+				       (ctrl->id == V4L2_CID_HFLIP ?
+					ctrl->val : imx219->hflip->cur.val) |
+				       (ctrl->id == V4L2_CID_VFLIP ?
+					ctrl->val : imx219->vflip->cur.val) << 1);
 		break;
 	case V4L2_CID_VBLANK:
 		ret = imx219_write_reg(imx219, IMX219_REG_VTS,
@@ -1058,9 +1063,22 @@ static int imx219_enum_frame_interval(struct v4l2_subdev *sd,
 
 		if (fie->width != mode->width || fie->height != mode->height)
 			continue;
+		/*
+		 * Bayer order varies with flips but the interval does not:
+		 * accept any of the advertised codes. An unset/unknown code
+		 * (0 or a non-Bayer value) falls back to RAW10 — callers
+		 * like rkcif's dummy-buffer sizing pass a zeroed struct.
+		 */
 		if (fie->code != MEDIA_BUS_FMT_SRGGB10_1X10 &&
-		    fie->code != MEDIA_BUS_FMT_SRGGB8_1X8)
-			break;
+		    fie->code != MEDIA_BUS_FMT_SRGGB8_1X8) {
+			unsigned int c;
+
+			for (c = 0; c < ARRAY_SIZE(codes); c++)
+				if (codes[c] == fie->code)
+					break;
+			if (c == ARRAY_SIZE(codes))
+				fie->code = MEDIA_BUS_FMT_SRGGB10_1X10;
+		}
 		if (fie->index-- == 0) {
 			fie->width = mode->width;
 			fie->height = mode->height;
@@ -1466,17 +1484,22 @@ static int imx219_power_off(struct device *dev)
 	struct imx219 *imx219 = to_imx219(sd);
 	int ret;
 
-	gpiod_set_value_cansleep(imx219->reset_gpio, 0);
-	clk_disable_unprepare(imx219->xclk);
 	ret = regulator_bulk_disable(IMX219_NUM_SUPPLIES, imx219->supplies);
 	if (ret)
 		/*
-		 * Report the failed transition so runtime PM does not
-		 * mark the sensor suspended while a supply is still on:
-		 * the next resume would enable it a second time and
-		 * leave an unbalanced enable count on that rail.
+		 * A supply is still enabled (shared rail held by another
+		 * consumer). The clock and reset are already down, so the
+		 * sensor is off either way; report the failure so runtime
+		 * PM does not record a clean suspend — the next resume
+		 * would enable the rail again and leave an unbalanced
+		 * enable count. Not "restoring active": the sensor is
+		 * unusable in this state, and retrying the disable via
+		 * a later suspend is the correct recovery.
 		 */
 		return ret;
+
+	clk_disable_unprepare(imx219->xclk);
+	gpiod_set_value_cansleep(imx219->reset_gpio, 0);
 
 	return 0;
 }
