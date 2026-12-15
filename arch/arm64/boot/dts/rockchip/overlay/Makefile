@@ -359,6 +359,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3568-w1-gpio3-d1.dtbo \
 	recomputer-rk3576-devkit-raspi-7inch-touchscreen.dtbo \
 	recomputer-rk3576-devkit-halow-wifi.dtbo \
+	recomputer-rk3576-devkit-uart5.dtbo \
 	recomputer-rk3576-devkit-cam0-rpi-v2.dtbo \
 	recomputer-rk3576-devkit-cam0-rpi-v3.dtbo \
 	recomputer-rk3576-devkit-cam1-rpi-v2.dtbo \

@@ -567,8 +567,9 @@ static int goodix_request_irq(struct goodix_ts_data *ts)
 
 	INIT_WORK(&ts->work_i2c_poll, goodix_ts_work_i2c_poll);
 	timer_setup(&ts->timer, goodix_ts_irq_poll_timer, 0);
-	if (ts->irq_pin_access_method == IRQ_PIN_ACCESS_NONE)
-		goodix_enable_irq(ts);
+	/* GPIO pin access without an "interrupts" property also has
+	 * client->irq == 0: poll those too. */
+	goodix_enable_irq(ts);
 
 	return 0;
 }
