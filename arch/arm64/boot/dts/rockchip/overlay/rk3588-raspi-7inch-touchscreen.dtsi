@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+
+/* Pi 7-inch DSI pipeline for rk3588 DSI0, bus-agnostic; consumers
+ * provide fragment@1 (I2C bus) defining display_mcu + gt911 that
+ * fragment@0/2 reference. */
+
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+			touch_reg: touch_reg {
+				compatible = "regulator-fixed";
+				regulator-name = "touch_reg_1";
+				gpio = <&display_mcu 1 GPIO_ACTIVE_HIGH>;
+				startup-delay-us = <50000>;
+				enable-active-high;
+				regulator-boot-on;
+				regulator-always-on;
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <&dsi0>;
+
+		__overlay__ {
+			status = "okay";
+
+			dsi0_panel: dsi0_panel@0 {
+				reg = <0>;
+				compatible = "raspberrypi,dsi-7inch";
+				reset-gpio = <&display_mcu 0 GPIO_ACTIVE_LOW>;
+				backlight = <&display_mcu>;
+				rotation = <90>;
+				port {
+					panel_in_dsi0: endpoint {
+						remote-endpoint = <&dsi0_out_panel>;
+					};
+				};
+			};
+
+			ports {
+				#address-cells = <1>;
+				#size-cells = <0>;
+
+				port@1 {
+					reg = <1>;
+					dsi0_out_panel: endpoint {
+						remote-endpoint = <&panel_in_dsi0>;
+					};
+				};
+			};
+		};
+	};
+
+	fragment@3 {
+		target = <&vp3>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@4 {
+		target = <&dsi0_in_vp3>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@5 {
+		target = <&dsi0_in_vp2>;
+		__overlay__ { status = "disabled"; };
+	};
+
+	fragment@6 {
+		target = <&route_dsi0>;
+		__overlay__ {
+			status = "disabled";
+			connect = <&vp3_out_dsi0>;
+		};
+	};
+
+	fragment@7 {
+		target = <&mipi_dcphy0>;
+		__overlay__ { status = "okay"; };
+	};
+};

@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Shared bodies of the family's identical i2c devices: es8311 codec
+ * and the Type-C0 CC controller. Boards stub each device on their own
+ * bus and include this after the stubs.
+ */
+
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include <dt-bindings/usb/pd.h>
+
+&es8311 {
+	status = "okay";
+	compatible = "everest,es8311";
+	reg = <0x18>;
+	#sound-dai-cells = <0>;
+	adc-pga-gain = <6>;     /* 18dB */
+	adc-volume = <0xbf>;    /* 0dB */
+	dac-volume = <0xbf>;    /* 0dB */
+	aec-mode = "adc left, adc right";
+	clocks = <&mclkout_sai1>;
+	clock-names = "mclk";
+	assigned-clocks = <&mclkout_sai1>;
+	assigned-clock-rates = <12288000>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&sai1m0_mclk>;
+};
+
+/* AW35615/HUSB311 silicon, driven by the fusb302 driver */
+&usbc0 {
+	compatible = "fcs,fusb302";
+	reg = <0x22>;
+	interrupt-parent = <&gpio0>;
+	interrupts = <RK_PB4 IRQ_TYPE_LEVEL_LOW>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&aw35615_int>;
+	vbus-supply = <&vcc5v0_otg>;
+	status = "okay";
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		port@0 {
+			reg = <0>;
+			usbc0_role_sw: endpoint@0 {
+				remote-endpoint = <&usb_drd0_role_switch>;
+			};
+		};
+	};
+
+	usb_con: connector {
+		compatible = "usb-c-connector";
+		label = "USB-C";
+		data-role = "dual";
+		power-role = "dual";
+		try-power-role = "sink";
+		op-sink-microwatt = <1000000>;
+		sink-pdos =
+			<PDO_FIXED(5000, 1000, PDO_FIXED_USB_COMM)>;
+		source-pdos =
+			<PDO_FIXED(5000, 3000, PDO_FIXED_USB_COMM)>;
+
+		altmodes {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			altmode@0 {
+				reg = <0>;
+				svid = /bits/ 16 <0xff01>;
+				vdo = <0xffffffff>;
+			};
+		};
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				usbc0_orien_sw: endpoint {
+					remote-endpoint = <&usbdp_phy_orientation_switch>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+				dp_altmode_mux: endpoint {
+					remote-endpoint = <&usbdp_phy_dp_altmode_mux>;
+				};
+			};
+		};
+	};
+};
+
+&pinctrl {
+	usb {
+		aw35615_int: aw35615-int {
+			rockchip,pins = <0 RK_PB4 RK_FUNC_GPIO &pcfg_pull_up>;
+		};
+	};
+};

@@ -532,7 +532,7 @@ static int dw9807_parse_dt(struct i2c_client *client,
          .pm = &dw9807_pm_ops,
          .of_match_table = dw9807_of_table,
      },
-     .probe_new = dw9807_probe,
+     .probe = dw9807_probe,
      .remove = dw9807_remove,
  };
  

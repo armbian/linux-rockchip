@@ -1,33 +1,15 @@
 /dts-v1/;
 /plugin/;
-#include <dt-bindings/usb/pd.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pwm/pwm.h>
-#include <dt-bindings/pinctrl/rockchip.h>
-#include <dt-bindings/input/rk-input.h>
-#include <dt-bindings/display/drm_mipi_dsi.h>
-#include <dt-bindings/display/rockchip_vop.h>
-#include <dt-bindings/sensor-dev.h>
-#include <dt-bindings/gpio/gpio.h>
-#include <dt-bindings/pinctrl/rockchip.h>
+
+#include "rk3588-raspi-7inch-touchscreen.dtsi"
 
 / {
-
-
-	fragment@0 {
-		target-path = "/";
-
-		__overlay__ {
-			touch_reg: touch_reg {
-				compatible = "regulator-fixed";
-				regulator-name = "touch_reg_1";
-				gpio = <&display_mcu 1 GPIO_ACTIVE_HIGH>;
-				startup-delay-us = <50000>;
-				enable-active-high;
-				regulator-boot-on;
-				regulator-always-on;
-			};
-		};
+	metadata {
+		title = "Attach reComputer RK3588 DevKit Raspberry Pi 7-inch touchscreen";
+		compatible = "seeed,recomputer-rk3588-devkit";
+		category = "display";
+		exclusive = "dsi0";
+		description = "Official 7-inch touchscreen: DSI panel plus GT911 touch on I2C4.";
 	};
 
 	fragment@1 {
@@ -58,84 +40,4 @@
 			};
 		};
 	};
-
-
-	fragment@2 {
-		target = <&dsi0>;
-
-		__overlay__ {
-			status = "okay";
-
-			dsi0_panel: dsi0_panel@0 {
-				reg = <0>;
-				compatible = "raspberrypi,dsi-7inch";
-				reset-gpio = <&display_mcu 0 GPIO_ACTIVE_LOW>;
-				backlight = <&display_mcu>;
-				rotation = <90>;
-				port {
-					panel_in_dsi0: endpoint {
-						remote-endpoint = <&dsi0_out_panel>;
-					};
-				};
-			};
-
-			ports {
-				#address-cells = <1>;
-				#size-cells = <0>;
-
-				port@1 {
-					reg = <1>;
-					dsi0_out_panel: endpoint {
-						remote-endpoint = <&panel_in_dsi0>;
-					};
-				};
-			};
-
-		};
-	};
-
-
-	fragment@3 {
-		target = <&vp3>;
-
-		__overlay__ {
-			status = "okay";
-		};
-	};
-
-
-	fragment@4 {
-		target = <&dsi0_in_vp3>;
-
-		__overlay__ {
-			status = "okay";
-		};
-	};
-
-
-	fragment@5 {
-		target = <&dsi0_in_vp2>;
-
-		__overlay__ {
-			status = "disabled";
-		};
-	};
-
-	fragment@6 {
-		target = <&route_dsi0>;
-
-		__overlay__ {
-			status = "disabled";
-			connect = <&vp3_out_dsi0>;
-		};
-	};
-
-	fragment@7 {
-		target = <&mipi_dcphy0>;
-
-		__overlay__ {
-			status = "okay";
-		};
-	};
-
 };
