@@ -611,17 +611,16 @@ static int dw9800w_check_id(struct dw9800w_device *dw9800w_dev)
 }
 static int dw9800w_probe_init(struct i2c_client *client)
 {
-	int ret = 0;
+	int ret;
 
 	/* Default goto power down mode when finished probe */
 	ret = dw9800w_write_reg(client, 0x02, 1, 0x01);
-	if (ret)
-		goto err;
+	if (ret) {
+		dev_err(&client->dev, "probe init failed with error %d\n", ret);
+		return ret;
+	}
 
 	return 0;
-err:
-	dev_err(&client->dev, "probe init failed with error %d\n", ret);
-	return -1;
 }
 
 static int dw9800w_configure_regulators(struct dw9800w_device *dw9800w_dev)
@@ -736,7 +735,9 @@ static int dw9800w_probe(struct i2c_client *client,
 		goto err_power_off;
 
 	/* enter power down mode */
-	dw9800w_probe_init(client);
+	ret = dw9800w_probe_init(client);
+	if (ret)
+		goto err_power_off;
 
 	v4l2_i2c_subdev_init(&dw9800w_dev->sd, client, &dw9800w_ops);
 	dw9800w_dev->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
