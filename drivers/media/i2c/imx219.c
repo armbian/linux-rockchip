@@ -268,14 +268,10 @@ static const int imx219_test_pattern_val[] = {
 
 /* regulator supplies */
 static const char * const imx219_supply_name[] = {
-	/*
-	 * Supplies can be enabled in any order. Names are lowercased to
-	 * match the rockchip devkit DT, which wires the analog supply to
-	 * the switchable camera power rail (vana-supply = camX_pwr).
-	 */
-	"vana",  /* Analog (2.8V) supply */
-	"vdig",  /* Digital Core (1.8V) supply */
-	"vddl",  /* IF (1.2V) supply */
+	/* Supplies can be enabled in any order */
+	"VANA",  /* Analog (2.8V) supply */
+	"VDIG",  /* Digital Core (1.8V) supply */
+	"VDDL",  /* IF (1.2V) supply */
 };
 
 #define IMX219_NUM_SUPPLIES ARRAY_SIZE(imx219_supply_name)
