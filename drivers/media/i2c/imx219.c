@@ -385,6 +385,9 @@ struct imx219 {
 
 	/* rockchip s_power bridge state */
 	bool power_on;
+
+	/* set during the stream-start ctrl replay (see imx219_set_ctrl) */
+	bool ctrl_replay;
 };
 
 static inline struct imx219 *to_imx219(struct v4l2_subdev *_sd)
@@ -438,7 +441,8 @@ static void imx219_split_gain(u32 gain, u32 *again, u32 *dgain)
 /*
  * Keep the separate gain controls coherent with a combined GAIN write:
  * ctrl values are replayed at stream start in creation order, so stale
- * separate-control values would otherwise stomp a queued GAIN.
+ * separate-control values would otherwise stomp a queued GAIN. For
+ * real GAIN writes only, never during the replay.
  */
 static void imx219_sync_gain_ctrls(struct imx219 *imx219, u32 gain)
 {
@@ -505,7 +509,9 @@ static int imx219_set_ctrl(struct v4l2_ctrl *ctrl)
 		if (!ret)
 			cci_write(imx219->regmap, IMX219_REG_DIGITAL_GAIN,
 				  min(dgain, 4095), &ret);
-		imx219_sync_gain_ctrls(imx219, ctrl->val);
+		/* real GAIN writes only: replay must not touch the caches */
+		if (!imx219->ctrl_replay)
+			imx219_sync_gain_ctrls(imx219, ctrl->val);
 		break;
 	}
 	case V4L2_CID_EXPOSURE: {
@@ -847,8 +853,10 @@ static int imx219_start_streaming(struct imx219 *imx219,
 		goto err_rpm_put;
 	}
 
-	/* Apply customized values from user */
-	ret =  __v4l2_ctrl_handler_setup(imx219->sd.ctrl_handler);
+	/* Apply customized values from user; don't sync caches while replaying */
+	imx219->ctrl_replay = true;
+	ret = __v4l2_ctrl_handler_setup(imx219->sd.ctrl_handler);
+	imx219->ctrl_replay = false;
 	if (ret)
 		goto err_rpm_put;
 
