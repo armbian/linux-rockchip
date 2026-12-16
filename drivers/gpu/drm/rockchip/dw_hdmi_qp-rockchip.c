@@ -5,6 +5,7 @@
  * Author: Algea Cao <algea.cao@rock-chips.com>
  */
 
+#include <linux/bitfield.h>
 #include <linux/clk.h>
 #include <linux/gpio/consumer.h>
 #include <linux/mfd/syscon.h>
@@ -170,6 +171,14 @@
 #define RK3588_HDMI_HDCP14_MEM_EN	BIT(15)
 #define RK3588_GRF_VO1_CON6		0x0018
 #define RK3588_GRF_VO1_CON7		0x001c
+/* RK3588_GRF_VO1_CON4 (HDMI0) / RK3588_GRF_VO1_CON7 (HDMI1) */
+#define RK3588_HDMI_SAO_SPDIFRX_SEL	GENMASK(7, 6)	/* SPDIF_RXn source */
+#define RK3588_HDMI_SAO_SPDIFRX_ARC	1		/* PHY aux_arc_rxdata */
+
+static bool hdmi_arc = true;
+module_param(hdmi_arc, bool, 0644);
+MODULE_PARM_DESC(hdmi_arc,
+		 "HDMI ARC receive on rockchip,hdmi-arc ports (at next enable)");
 
 #define COLOR_DEPTH_10BIT		BIT(31)
 #define HDMI_FRL_MODE			BIT(30)
@@ -266,6 +275,7 @@ struct rockchip_dw_hdmi_qp {
 	struct dw_hdmi_qp *hdmi_qp;
 
 	struct phy *phy;
+	bool arc;			/* rockchip,hdmi-arc */
 
 	u32 max_tmdsclk;
 	bool skip_check_420_mode;
@@ -1623,6 +1633,7 @@ static int rockchip_hdmi_parse_dt(struct rockchip_dw_hdmi_qp *hdmi)
 	}
 
 	hdmi->skip_check_420_mode = of_property_read_bool(np, "skip-check-420-mode");
+	hdmi->arc = of_property_read_bool(np, "rockchip,hdmi-arc");
 
 	hdmi->force_disable_dsc = of_property_read_bool(np, "force-disable-dsc");
 
@@ -4228,6 +4239,20 @@ static const struct drm_encoder_funcs dw_hdmi_rockchip_encoder_funcs = {
 	.late_register = dw_hdmi_encoder_late_register,
 };
 
+static void dw_hdmi_qp_rockchip_arc_route(struct rockchip_dw_hdmi_qp *hdmi, bool on)
+{
+	u32 reg = hdmi->id ? RK3588_GRF_VO1_CON7 : RK3588_GRF_VO1_CON4;
+	u32 val = on ? FIELD_PREP(RK3588_HDMI_SAO_SPDIFRX_SEL,
+				  RK3588_HDMI_SAO_SPDIFRX_ARC) : 0;
+
+	if (!hdmi->vo1_regmap)
+		return;
+
+	/* HIWORD_UPDATE() doesn't parenthesize its value */
+	regmap_write(hdmi->vo1_regmap, reg,
+		     HIWORD_UPDATE(val, RK3588_HDMI_SAO_SPDIFRX_SEL));
+}
+
 static void dw_hdmi_qp_rockchip_phy_disable(struct dw_hdmi_qp *dw_hdmi, void *data)
 {
 	struct rockchip_dw_hdmi_qp *hdmi = (struct rockchip_dw_hdmi_qp *)data;
@@ -4240,10 +4265,21 @@ static int dw_hdmi_qp_rockchip_phy_enable(struct dw_hdmi_qp *dw_hdmi, void *data
 					  struct drm_display_mode *mode)
 {
 	struct rockchip_dw_hdmi_qp *hdmi = (struct rockchip_dw_hdmi_qp *)data;
+	int ret;
 
 	dw_hdmi_qp_rockchip_phy_disable(dw_hdmi, data);
 
-	return phy_power_on(hdmi->phy);
+	ret = phy_power_on(hdmi->phy);
+	if (ret || !hdmi->arc)
+		return ret;
+
+	/*
+	 * Legacy ARC only: PHY sideband (rockchip,hdmi-arc there) + this route.
+	 * eARC was tried and does not work; the eARC RX controller stays idle.
+	 */
+	dw_hdmi_qp_rockchip_arc_route(hdmi, hdmi_arc);
+
+	return 0;
 }
 
 static int dw_hdmi_qp_rockchip_phy_init(void *data)
