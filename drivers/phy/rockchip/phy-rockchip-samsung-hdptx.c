@@ -2722,6 +2722,17 @@ static int rk_hdptx_phy_regs_open(struct inode *inode, struct file *file)
 	return single_open(file, rk_hdptx_phy_regs_show, inode->i_private);
 }
 
+/* DEBUG: turn the ARC sideband off again ("sboff") */
+static void rk_hdptx_dbg_arc_off(struct rk_hdptx_phy *hdptx)
+{
+	struct regmap *r = hdptx->regmap;
+
+	regmap_update_bits(r, SB_REG(0104), SB_ARC_EN_MASK | SB_EN_MASK, 0);
+	regmap_update_bits(r, SB_REG(011f), SB_ARC_EN_IN_MASK, 0);
+	regmap_update_bits(r, SB_REG(0102), SB_RXTERM_EN_MASK, 0);
+	dev_info(hdptx->dev, "debug: ARC sideband off\n");
+}
+
 static ssize_t rk_hdptx_phy_regs_write(struct file *file, const char __user *user_buf,
 				       size_t count, loff_t *ppos)
 {
@@ -2738,14 +2749,30 @@ static ssize_t rk_hdptx_phy_regs_write(struct file *file, const char __user *use
 
 	buf[count] = '\0';
 
+	hdptx = ((struct seq_file *)file->private_data)->private;
+
+	/* DEBUG: "arc" (re)runs the ARC sideband init, "sboff" turns it off */
+	if (sysfs_streq(buf, "arc") || sysfs_streq(buf, "sboff")) {
+		if (hdptx->dp_mode)
+			return -EBUSY;
+		if (!pm_runtime_get_if_in_use(hdptx->dev))
+			return -EACCES;
+		ret = 0;
+		if (sysfs_streq(buf, "sboff"))
+			rk_hdptx_dbg_arc_off(hdptx);
+		else
+			ret = rk_hdptx_hdmi_arc_init(hdptx);
+		pm_runtime_put(hdptx->dev);
+		dev_info(hdptx->dev, "debug: %s: %d\n", buf, ret);
+		return ret ? ret : count;
+	}
+
 	/* Accept format: <reg_offset> <value> (both in hex, e.g. "0x0051 0x00000087") */
 	if (sscanf(buf, "%x %x", &reg, &val) != 2) {
 		/* Also try decimal format: "<reg> <val>" */
 		if (sscanf(buf, "%i %i", &reg, &val) != 2)
 			return -EINVAL;
 	}
-
-	hdptx = ((struct seq_file *)file->private_data)->private;
 
 	if (!pm_runtime_get_if_in_use(hdptx->dev))
 		return -EACCES;
