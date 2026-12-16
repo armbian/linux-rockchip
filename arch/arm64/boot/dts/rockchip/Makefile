@@ -316,6 +316,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3572-vehicle-evb-v10.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3572s-evb1-v10.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3572s-evb1-v10-linux.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3572s-tablet-v10.dtb
+dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3576-100ask-dshanpi-a1-cm5-rpi.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3576-ebook-color-v10.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3576-ebook-v10.dtb
 dtb-$(CONFIG_ARCH_ROCKCHIP) += rk3576-ebook-x3-v10.dtb
