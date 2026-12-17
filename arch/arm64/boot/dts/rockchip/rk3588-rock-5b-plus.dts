@@ -237,12 +237,11 @@
 		compatible = "rockchip,hdmi";
 		rockchip,mclk-fs = <128>;
 		rockchip,format = "i2s";
-		rockchip,bitclock-master = <&hdmirx_ctrler>;
-		rockchip,frame-master = <&hdmirx_ctrler>;
+		rockchip,bitclock-master = <&hdmiin_dc>;
+		rockchip,frame-master = <&hdmiin_dc>;
 		rockchip,card-name = "rockchip,hdmiin";
 		rockchip,cpu = <&i2s7_8ch>;
-		rockchip,codec = <&hdmirx_ctrler 0>;
-		rockchip,jack-det;
+		rockchip,codec = <&hdmiin_dc>;
 	};
 };
 
