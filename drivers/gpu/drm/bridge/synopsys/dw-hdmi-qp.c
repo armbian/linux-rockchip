@@ -1575,6 +1575,10 @@ static void hdmi_config_AVI(struct dw_hdmi_qp *hdmi,
 	enum hdmi_quantization_range rgb_quant_range = hdmi->hdmi_data.quant_range;
 	enum hdmi_additional_colorimetry_extension additional_colorimetry = 0;
 
+	/* the live state may have raced away: write nothing instead of a garbage frame */
+	if (!mode)
+		return;
+
 	/* Initialise info frame from DRM mode */
 	drm_hdmi_avi_infoframe_from_display_mode(&frame, connector, mode);
 
@@ -3423,6 +3427,10 @@ void dw_hdmi_qp_handle_hpd(struct dw_hdmi_qp *hdmi, bool enable)
 		is_hdmi14 = true;
 
 	if (enable && hdmi->disabled) {
+		/* realign the GRF mux with the video port before the link resumes */
+		if (hdmi->plat_data->set_grf_cfg)
+			hdmi->plat_data->set_grf_cfg(hdmi->plat_data->phy_data);
+
 		if (!is_hdmi14) {
 			drm_scdc_set_high_tmds_clock_ratio(conn, 1);
 			drm_scdc_set_scrambling(conn, 1);
@@ -3437,6 +3445,21 @@ void dw_hdmi_qp_handle_hpd(struct dw_hdmi_qp *hdmi, bool enable)
 
 		hdmi->phy.ops->enable(hdmi, hdmi->phy.data, &hdmi->previous_mode);
 		hdmi->disabled = false;
+
+		if (hdmi->plat_data->get_quant_range)
+			hdmi->hdmi_data.quant_range =
+				hdmi->plat_data->get_quant_range(hdmi->plat_data->phy_data);
+		/* sink_is_hdmi only syncs at atomic check: refresh it after the probe */
+		if (hdmi->force_output == 1)
+			hdmi->sink_is_hdmi = true;
+		else if (hdmi->force_output == 2)
+			hdmi->sink_is_hdmi = false;
+		else
+			hdmi->sink_is_hdmi = hdmi->support_hdmi;
+		/* re-declare the committed format; not for DVI, like the setup path */
+		if (hdmi->sink_is_hdmi && dw_hdmi_qp_connector_get_mode(conn))
+			hdmi_config_AVI(hdmi, conn);
+
 		msleep(50);
 		hdmi_writel(hdmi, 2, PKTSCHED_PKT_CONTROL0);
 		hdmi_modb(hdmi, PKTSCHED_GCP_TX_EN, PKTSCHED_GCP_TX_EN, PKTSCHED_PKT_EN);
@@ -3993,19 +4016,35 @@ static int dw_hdmi_connector_atomic_check(struct drm_connector *connector,
 
 		if (hdmi->hdmi_data.video_mode.mpixelclock == (mode.clock * 1000) &&
 		    hdmi->hdmi_data.video_mode.mtmdsclock == (mtmdsclk * 1000) &&
-		    !hdmi->disabled && !hdmi->logo_plug_out) {
+		    !hdmi->logo_plug_out) {
 
 			/*
 			 * If only vsif changes (such as hdr10+/hdr vivid),
-			 * there is no need to set avmute
+			 * there is no need to set avmute.  While muted fall
+			 * through so the fva_factor check below still runs.
 			 */
-			if (hdmi->hdmi_changed_status == HDMI_VSIF_CHANGED)
+			if (!hdmi->disabled &&
+			    hdmi->hdmi_changed_status == HDMI_VSIF_CHANGED)
 				return 0;
 
-			hdmi->update = true;
-			hdmi_writel(hdmi, 1, PKTSCHED_PKT_CONTROL0);
-			hdmi_modb(hdmi, PKTSCHED_GCP_TX_EN, PKTSCHED_GCP_TX_EN, PKTSCHED_PKT_EN);
-			mdelay(50);
+			if (!hdmi->disabled) {
+				if (hdmi->hdmi_changed_status &
+				    HDMI_COLOR_FMT_CHANGED) {
+					/*
+					 * r2y/CSC is only programmed in
+					 * atomic_enable: a color format change
+					 * needs a full modeset.
+					 */
+					hdmi->update = false;
+					crtc_state->mode_changed = true;
+				} else {
+					hdmi->update = true;
+					hdmi_writel(hdmi, 1, PKTSCHED_PKT_CONTROL0);
+					hdmi_modb(hdmi, PKTSCHED_GCP_TX_EN,
+						  PKTSCHED_GCP_TX_EN, PKTSCHED_PKT_EN);
+					mdelay(50);
+				}
+			}
 		} else if (!hdmi->disabled) {
 			hdmi->update = false;
 			crtc_state->mode_changed = true;

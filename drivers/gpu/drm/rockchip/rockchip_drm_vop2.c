@@ -12292,7 +12292,9 @@ static void vop2_dither_setup(struct rockchip_crtc_state *vcstate, struct drm_cr
 	}
 }
 
-static void vop2_post_config(struct drm_crtc *crtc)
+static bool post_sharp_enabled(struct drm_crtc *crtc);
+
+static void vop2_post_config(struct drm_crtc *crtc, bool post_r2y)
 {
 	struct rockchip_crtc_state *vcstate =
 			to_rockchip_crtc_state(crtc->state);
@@ -12363,7 +12365,12 @@ static void vop2_post_config(struct drm_crtc *crtc)
 	 */
 	if ((vp_data->feature & VOP_FEATURE_POST_ACM) && !vp->mcu_timing.mcu_pix_total) {
 		if (vop2->version <= VOP_VERSION_RK3576) {
-			VOP_MODULE_SET(vop2, vp, post_dsp_out_r2y, vcstate->yuv_overlay);
+			/*
+			 * yuv_overlay is stale at the enable site (the tail
+			 * runs enables before commit_planes): the decision
+			 * is passed in per call site.
+			 */
+			VOP_MODULE_SET(vop2, vp, post_dsp_out_r2y, post_r2y);
 		} else {
 			if (vcstate->post_y2r_en || vcstate->acm_en ||
 			    is_yuv_output(vcstate->bus_format))
@@ -13950,7 +13957,9 @@ static void vop2_crtc_atomic_enable(struct drm_crtc *crtc, struct drm_atomic_sta
 		     __clk_get_name(vp->dclk), dclk_rate, clk_get_rate(vp->dclk));
 
 	if (vp_data->feature & VOP_FEATURE_OVERSCAN)
-		vop2_post_config(crtc);
+		/* yuv_overlay is stale here: replicate the atomic_begin() derivation */
+		vop2_post_config(crtc, post_sharp_enabled(crtc) ||
+				 is_yuv_output(vcstate->bus_format));
 
 	VOP_MODULE_SET(vop2, vp, almost_full_or_en, 1);
 	VOP_MODULE_SET(vop2, vp, line_flag_or_en, 1);
@@ -17736,7 +17745,8 @@ static void vop2_cfg_update(struct drm_crtc *crtc,
 		vop3_post_acm_config(crtc, &vp->acm_info);
 
 	if (vp_data->feature & VOP_FEATURE_OVERSCAN)
-		vop2_post_config(crtc);
+		/* yuv_overlay was recomputed by atomic_begin() for this commit */
+		vop2_post_config(crtc, vcstate->yuv_overlay);
 
 	/*
 	 * userspace specified background.
