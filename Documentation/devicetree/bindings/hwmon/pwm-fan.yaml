@@ -44,6 +44,18 @@ properties:
     description: The PWM that is used to control the fan.
     maxItems: 1
 
+  rockchip,temp-trips:
+    description: |
+      An array of 2-tuple items. Each item is a temperature in millicelsius
+      and a pwm cooling state. This depends on CONFIG_ROCKCHIP_SYSTEM_MONITOR.
+      With this property the fan cooling state is changed by the system
+      monitor. Otherwise, the default thermal governor is used.
+    $ref: /schemas/types.yaml#/definitions/uint32-matrix
+    items:
+      items:
+        - description: temperature in millicelsius
+        - description: pwm cooling state
+
   "#cooling-cells": true
 
 required:
