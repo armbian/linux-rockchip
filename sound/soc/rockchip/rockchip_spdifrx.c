@@ -449,7 +449,22 @@ static int rk_spdifrx_dai_probe(struct snd_soc_dai *dai)
 	return 0;
 }
 
+/* No DAT_JOIN before VER_2312: each 24-bit sample in a 32-bit word = S24_LE */
+static int rk_spdifrx_startup(struct snd_pcm_substream *substream,
+			      struct snd_soc_dai *dai)
+{
+	struct rk_spdifrx_dev *spdifrx = snd_soc_dai_get_drvdata(dai);
+
+	if (spdifrx->version >= SPDIFRX_VER_2312)
+		return 0;
+
+	return snd_pcm_hw_constraint_mask64(substream->runtime,
+					    SNDRV_PCM_HW_PARAM_FORMAT,
+					    SNDRV_PCM_FMTBIT_S24_LE);
+}
+
 static const struct snd_soc_dai_ops rk_spdifrx_dai_ops = {
+	.startup = rk_spdifrx_startup,
 	.hw_params = rk_spdifrx_hw_params,
 	.trigger = rk_spdifrx_trigger,
 };
@@ -1102,6 +1117,7 @@ static int rk_spdifrx_probe(struct platform_device *pdev)
 		return ret;
 
 	regmap_read(spdifrx->regmap, SPDIFRX_VERSION, &spdifrx->version);
+	dev_dbg(&pdev->dev, "version 0x%08x\n", spdifrx->version);
 	if (spdifrx->version >= SPDIFRX_VER_2505) {
 		regmap_update_bits(spdifrx->regmap, SPDIFRX_CFGR,
 				   SPDIFRX_CFGR_MONITOR_THR_MASK |

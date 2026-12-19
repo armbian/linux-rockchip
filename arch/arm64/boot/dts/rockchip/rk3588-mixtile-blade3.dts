@@ -66,6 +66,25 @@
 		rockchip,jack-det;
 	};
 
+	/* HDMI0 ARC capture */
+	hdmi0_arc_codec: hdmi0-arc-codec {
+		compatible = "rockchip,dummy-codec";
+		#sound-dai-cells = <0>;
+	};
+
+	hdmi0_arc_sound: hdmi0-arc-sound {
+		compatible = "simple-audio-card";
+		simple-audio-card,name = "rockchip-hdmi0-arc";
+
+		simple-audio-card,cpu {
+			sound-dai = <&spdif_rx0>;
+		};
+
+		simple-audio-card,codec {
+			sound-dai = <&hdmi0_arc_codec>;
+		};
+	};
+
 	dp0_sound: dp0-sound {
 		status = "okay";
 		compatible = "rockchip,hdmi";
@@ -660,6 +679,10 @@
 	status = "okay";
 };
 
+&spdif_rx0 {
+	status = "okay";
+};
+
 &spdif_tx2 {
 	status = "okay";
 };
@@ -679,6 +702,8 @@
 &hdmi0 {
 	enable-gpios = <&gpio4 RK_PB1 GPIO_ACTIVE_HIGH>;
 	cec-enable;
+	/* ARC: pins 14/19 to the HDPTX0 sideband via C440/C441 */
+	rockchip,hdmi-arc;
 	status = "okay";
 };
 
@@ -1118,6 +1143,7 @@
 };
 
 &hdptxphy0 {
+	rockchip,hdmi-arc;
 	status = "okay";
 };
 
