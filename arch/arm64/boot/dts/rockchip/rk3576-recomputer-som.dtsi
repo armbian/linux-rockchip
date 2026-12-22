@@ -492,4 +492,12 @@
 			rockchip,pins = <0 RK_PA5 RK_FUNC_GPIO &pcfg_pull_up>;
 		};
 	};
+
+	/* emmc_strb default pull-none floats in HS400 strobe mode on some parts */
+	emmc {
+		/omit-if-no-ref/
+		emmc_strb: emmc-strb {
+			rockchip,pins = <1 RK_PB2 1 &pcfg_pull_down>;
+		};
+	};
 };
