@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2024 Rockchip Electronics Co., Ltd.
+ */
+
+/dts-v1/;
+
+#include "rk3506-luckfox-lyra.dtsi"
+
+/ {
+	model = "Luckfox Lyra";
+	compatible = "rockchip,rk3506g-lyra",
+		     "rockchip,rk3506g-demo-display-control", "rockchip,rk3506";
+};
+
+&cma {
+	size = <0x200000>;
+};
+
+&fspi {
+	status = "disabled";
+
+	/delete-node/ flash@0;
+};
+
+&gmac1 {
+	status = "disabled";
+};
+
+&usb20_otg0 {
+	dr_mode = "peripheral";
+};
+
+&usb20_otg1 {
+	dr_mode = "host";
+};

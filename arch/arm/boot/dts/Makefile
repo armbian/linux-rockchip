@@ -1319,6 +1319,7 @@ dtb-$(CONFIG_ARCH_ROCKCHIP) += \
 	rk3506b-luckfox-lyra-zero-w-sd.dtb \
 	rk3506g-ebyte-ecb41-pge.dtb \
 	rk3506g-luckfox-lyra-plus-sd.dtb \
+	rk3506g-luckfox-lyra-sd.dtb \
 	rk3506j-forlinx-OK3506-S12_nand-microsd.dtb \
 	rv1103g-luckfox-pico-mini.dtb \
 	rv1106g-luckfox-pico-pro-max.dtb
