@@ -42,6 +42,10 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	orangepi-5-pro-cam1.dtbo \
 	orangepi-5-pro-cam2.dtbo \
 	orangepi-5-pro-disable-leds.dtbo \
+	orangepi-5-compact-lcd.dtbo \
+	orangepi-5-compact-cam0.dtbo \
+	orangepi-5-compact-cam1.dtbo \
+	orangepi-5-compact-cam2.dtbo \
 	rock-3a-sata.dtbo \
 	rock-5a-hdmi-8k.dtbo \
 	rock-5a-i2c5-rtc-hym8563.dtbo \
