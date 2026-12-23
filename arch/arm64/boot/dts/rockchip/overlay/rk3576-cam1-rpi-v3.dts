@@ -1,0 +1,105 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+	metadata {
+		title = "Enable recomputer rk3576 module devkit cam1 rpi v3";
+		compatible = "seeed,recomputer-rk3576-module-devkit";
+		category = "camera";
+		exclusive = "recomputer-rk3576-module-devkit-cam1";
+		description = "Enable CAM1 Raspberry Pi Camera v3 (IMX708 + DW9817) pipeline.";
+	};
+
+	fragment@0 {
+		target = <&clk_cam_24m_1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@1 {
+		target = <&i2c6>;
+		__overlay__ {
+			status = "okay";
+			pinctrl-0 = <&i2c6m3_xfer>;
+		};
+	};
+
+	fragment@2 {
+		target = <&imx708_1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@3 {
+		target = <&dw9817_1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@4 {
+		target = <&imx219_1>;
+		__overlay__ { status = "disabled"; };
+	};
+
+	fragment@5 {
+		target = <&csi2_dphy2>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@6 {
+		target = <&mipi3_csi2>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@7 {
+		target = <&rkcif_mipi_lvds3>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@8 {
+		target = <&rkcif_mipi_lvds3_sditf>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@9 {
+		target = <&rkisp_vir1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@10 {
+		target = <&rkisp_vir1_sditf>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@11 {
+		target = <&rkvpss_vir1>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@12 {
+		target = <&rkcif>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@13 {
+		target = <&rkcif_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@14 {
+		target = <&rkisp>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@15 {
+		target = <&rkisp_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@16 {
+		target = <&rkvpss>;
+		__overlay__ { status = "okay"; };
+	};
+
+	fragment@17 {
+		target = <&rkvpss_mmu>;
+		__overlay__ { status = "okay"; };
+	};
+};

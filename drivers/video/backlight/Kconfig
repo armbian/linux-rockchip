@@ -445,6 +445,17 @@ config BACKLIGHT_GPIO
 	  If you have a LCD backlight adjustable by GPIO, say Y to enable
 	  this driver.
 
+config BACKLIGHT_GP7101
+	tristate "GP7101 I2C-to-PWM Backlight"
+	depends on I2C
+	help
+	  If you have a screen whose backlight brightness is set through a
+	  GP7101 I2C-to-PWM converter, such as LCKFB's 3.1 inch MIPI DSI
+	  screen for the TaishanPi 1M, say Y to enable this driver.
+
+	  To compile this driver as a module, choose M here: the module
+	  will be called gp7101_bl.
+
 config BACKLIGHT_LV5207LP
 	tristate "Sanyo LV5207LP Backlight"
 	depends on I2C

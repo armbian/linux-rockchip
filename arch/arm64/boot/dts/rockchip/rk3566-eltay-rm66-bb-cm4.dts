@@ -11,3 +11,15 @@
 	model = "ELTAY RM66 on ELTAY BB CM4";
 	compatible = "elron,eltay-rm66-bb-cm4", "elron,eltay-rm66", "rockchip,rk3566";
 };
+
+&bus_npu {
+	status = "disabled";
+};
+
+&rknpu {
+	status = "disabled";
+};
+
+&rknpu_mmu {
+	status = "disabled";
+};

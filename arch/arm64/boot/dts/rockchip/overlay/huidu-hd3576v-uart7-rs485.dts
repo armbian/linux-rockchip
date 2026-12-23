@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/* Huidu HD-3576V: UART7 header in RS485 mode, direction on UART7 RTS (GPIO2_B5) */
+/dts-v1/;
+/plugin/;
+
+&uart7 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&uart7m0_xfer &uart7m0_rtsn>;
+	linux,rs485-enabled-at-boot-time;
+	rs485-rts-active-high;
+	status = "okay";
+};

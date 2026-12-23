@@ -1127,18 +1127,23 @@ static int hdmi_codec_probe(struct platform_device *pdev)
 		/* Disable capture for HDMI-TX (output only) to prevent
 		 * PulseAudio from trying to open capture streams which
 		 * causes "Only one simultaneous stream supported!" errors
-		 * and results in mono audio output.
+		 * and results in mono audio output. A receiver keeps it:
+		 * capture is all it does.
 		 */
-		daidrv[i].capture.channels_min = 0;
-		daidrv[i].capture.channels_max = 0;
+		if (!hcd->receiver) {
+			daidrv[i].capture.channels_min = 0;
+			daidrv[i].capture.channels_max = 0;
+		}
 		i++;
 	}
 
 	if (hcd->spdif) {
 		daidrv[i] = hdmi_spdif_dai;
 		/* Disable capture for HDMI-TX SPDIF (output only) */
-		daidrv[i].capture.channels_min = 0;
-		daidrv[i].capture.channels_max = 0;
+		if (!hcd->receiver) {
+			daidrv[i].capture.channels_min = 0;
+			daidrv[i].capture.channels_max = 0;
+		}
 	}
 
 	dev_set_drvdata(dev, hcp);

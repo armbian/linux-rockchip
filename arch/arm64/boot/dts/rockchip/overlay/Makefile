@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0
 dtbo-$(CONFIG_ARCH_ROCKCHIP) += rk35xx-rk3566-eltay-rm66-pdm.dtbo
+dtbo-$(CONFIG_ARCH_ROCKCHIP) += rk3566-eltay-rm66-usb-gadget.dtbo
 dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	armsom-cm5-io-camera-imx219-cs0.dtbo \
 	armsom-cm5-io-camera-ov13850-cs1.dtbo \
@@ -23,6 +24,8 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	armsom-w3-camera-ov13850-csi.dtbo \
 	armsom-w3-display-10hd.dtbo \
 	hinlink-h88k-240x135-lcd.dtbo \
+	huidu-hd3576v-panel-vbo-4k.dtbo \
+	huidu-hd3576v-uart7-rs485.dtbo \
 	orangepi-5-lcd1.dtbo \
 	orangepi-5-lcd2.dtbo \
 	orangepi-5-sata.dtbo \
@@ -134,12 +137,29 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	youyeetoo-yy3588-camera1-gc8034.dtbo \
 	youyeetoo-yy3588-display-dsi0.dtbo \
 	youyeetoo-yy3588-display-dsi1.dtbo \
+	lckfb-tspi-1m-dsi-c42388916.dtbo \
 	lckfb-tspi-3m-dsi-1200x1920-10-1inch.dtbo \
 	lckfb-tspi-3m-dsi-c41409463.dtbo \
 	lckfb-tspi-3m-dsi-c42388916.dtbo \
 	lckfb-tspi-3m-ec20-4g.dtbo \
 	lckfb-tspi-3m-pcie.dtbo \
 	lckfb-tspi-3m-sata.dtbo \
+	lckfb-tspi-4m-can1.dtbo \
+	lckfb-tspi-4m-csi0-imx415.dtbo \
+	lckfb-tspi-4m-csi0-ov5695.dtbo \
+	lckfb-tspi-4m-csi1-imx415.dtbo \
+	lckfb-tspi-4m-csi2-imx415.dtbo \
+	lckfb-tspi-4m-csi3-imx415.dtbo \
+	lckfb-tspi-4m-dp0-8k.dtbo \
+	lckfb-tspi-4m-dsi0-c41409463.dtbo \
+	lckfb-tspi-4m-dsi0-c42388916.dtbo \
+	lckfb-tspi-4m-dsi1-c41409463.dtbo \
+	lckfb-tspi-4m-dsi1-c42388916.dtbo \
+	lckfb-tspi-4m-fan-performance.dtbo \
+	lckfb-tspi-4m-fan-quiet.dtbo \
+	lckfb-tspi-4m-hdmi0-8k.dtbo \
+	lckfb-tspi-4m-hdmi1-8k.dtbo \
+	lckfb-tspi-4m-msata.dtbo \
 	khadas-edge2-display-dsi0.dtbo \
 	khadas-edge2-display-dsi1.dtbo \
 	khadas-edge2-cam1.dtbo \
@@ -374,6 +394,10 @@ dtbo-$(CONFIG_ARCH_ROCKCHIP) += \
 	recomputer-rk3576-devkit-cam0-rpi-v3.dtbo \
 	recomputer-rk3576-devkit-cam1-rpi-v2.dtbo \
 	recomputer-rk3576-devkit-cam1-rpi-v3.dtbo \
+	rk3576-cam0-rpi-v2.dtbo \
+	rk3576-cam0-rpi-v3.dtbo \
+	rk3576-cam1-rpi-v2.dtbo \
+	rk3576-cam1-rpi-v3.dtbo \
 	recomputer-rk3576-devkit-dp-4k.dtbo \
 	recomputer-rk3588-devkit-40pin-i2c3.dtbo \
 	recomputer-rk3588-devkit-40pin-pwm0_m1.dtbo \
