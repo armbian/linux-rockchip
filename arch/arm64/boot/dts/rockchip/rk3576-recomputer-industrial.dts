@@ -79,39 +79,6 @@
 		};
 	};
 
-	/* CAN 120R termination switch (GPIO2_A6), active low, on at boot. */
-	can_120r: can-120r {
-		compatible = "regulator-fixed";
-		regulator-name = "can_120r";
-		regulator-min-microvolt = <3300000>;
-		regulator-max-microvolt = <3300000>;
-		regulator-boot-on;
-		gpios = <&gpio2 RK_PA6 GPIO_ACTIVE_LOW>;
-	};
-
-	/* Userspace on/off: /sys/devices/platform/can120r-ctrl/state */
-	can120r-ctrl {
-		compatible = "regulator-output";
-		vout-supply = <&can_120r>;
-	};
-
-	/* Isolated 5V DCDC (IB0505S) enable (GPIO2_A4), on at boot. */
-	iso_5v: iso-5v {
-		compatible = "regulator-fixed";
-		regulator-name = "iso_5v";
-		regulator-min-microvolt = <5000000>;
-		regulator-max-microvolt = <5000000>;
-		regulator-boot-on;
-		enable-active-high;
-		gpios = <&gpio2 RK_PA4 GPIO_ACTIVE_HIGH>;
-	};
-
-	/* Userspace on/off: /sys/devices/platform/iso5v-ctrl/state */
-	iso5v-ctrl {
-		compatible = "regulator-output";
-		vout-supply = <&iso_5v>;
-	};
-
 	/* Passive buzzer via 2N7002 on pwm2_ch7_m2 (GPIO2_D7); EV_SND
 	 * input, drive with `beep -e /dev/input/eventX -f 2730 -l 200`. */
 	pwm-beeper {
