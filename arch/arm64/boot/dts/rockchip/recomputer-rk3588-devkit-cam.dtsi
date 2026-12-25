@@ -29,25 +29,27 @@
 	};
 
 	cam0_pwr: cam0-pwr {
+		status = "disabled";
 		compatible = "regulator-fixed";
 		regulator-name = "cam0_pwr";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
 		enable-active-high;
-		gpio = <&gpio2 RK_PB6 GPIO_ACTIVE_HIGH>;
-		regulator-boot-on;
-		regulator-always-on;
+		gpio = <&gpio3 RK_PB0 GPIO_ACTIVE_HIGH>;
+		startup-delay-us = <100000>;
+		off-on-delay-us = <500000>;
 	};
 
 	cam1_pwr: cam1-pwr {
+		status = "disabled";
 		compatible = "regulator-fixed";
 		regulator-name = "cam1_pwr";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
 		enable-active-high;
-		gpio = <&gpio3 RK_PB0 GPIO_ACTIVE_HIGH>;
-		regulator-boot-on;
-		regulator-always-on;
+		gpio = <&gpio2 RK_PB6 GPIO_ACTIVE_HIGH>;
+		startup-delay-us = <100000>;
+		off-on-delay-us = <500000>;
 	};
 
 	/* Camera clocks */
@@ -78,7 +80,7 @@
 		reg = <0x10>;
 		clocks = <&clk_cam_24m>;
 		clock-names = "xvclk";
-		vana-supply = <&cam0_pwr>;
+		VANA-supply = <&cam0_pwr>;
 		rockchip,camera-module-index = <0>;
 		rockchip,camera-module-facing = "back";
 		rockchip,camera-module-name = "rpi-camera-v2";
@@ -88,18 +90,20 @@
 			imx219_out0: endpoint {
 				remote-endpoint = <&mipi_in_ucam0>;
 				data-lanes = <1 2>;
+				link-frequencies = /bits/ 64 <456000000>;
 			};
 		};
 	};
 
 	/* Raspberry Pi Camera v3 (IMX708 + VCM) */
 	dw9817_0: dw9817@c {
-		compatible = "dongwoon,dw9817-vcm";
+		compatible = "dongwoon,dw9800w";
 		status = "disabled";
 		reg = <0x0c>;
-		VDD-supply = <&cam0_rst>;
+		avdd-supply = <&cam0_pwr>;
 		rockchip,camera-module-index = <0>;
-		rockchip,vcm-start-current = <10>;
+		rockchip,vcm-start-current = <37>;
+		rockchip,vcm-max-current = <85>;
 		rockchip,vcm-rated-current = <85>;
 		rockchip,vcm-step-mode = <5>;
 		rockchip,camera-module-facing = "front";
@@ -139,7 +143,7 @@
 		reg = <0x10>;
 		clocks = <&clk_cam_24m_1>;
 		clock-names = "xvclk";
-		vana-supply = <&cam1_pwr>;
+		VANA-supply = <&cam1_pwr>;
 		rockchip,camera-module-index = <1>;
 		rockchip,camera-module-facing = "back";
 		rockchip,camera-module-name = "rpi-camera-v2";
@@ -149,18 +153,20 @@
 			imx219_out1: endpoint {
 				remote-endpoint = <&mipi_in_ucam1>;
 				data-lanes = <1 2>;
+				link-frequencies = /bits/ 64 <456000000>;
 			};
 		};
 	};
 
 	/* Raspberry Pi Camera v3 (IMX708 + VCM) */
 	dw9817_1: dw9817@c {
-		compatible = "dongwoon,dw9817-vcm";
+		compatible = "dongwoon,dw9800w";
 		status = "disabled";
 		reg = <0x0c>;
-		VDD-supply = <&cam1_rst>;
+		avdd-supply = <&cam1_pwr>;
 		rockchip,camera-module-index = <1>;
-		rockchip,vcm-start-current = <10>;
+		rockchip,vcm-start-current = <37>;
+		rockchip,vcm-max-current = <85>;
 		rockchip,vcm-rated-current = <85>;
 		rockchip,vcm-step-mode = <5>;
 		rockchip,camera-module-facing = "back";
