@@ -47,7 +47,10 @@ properties:
   rockchip,temp-trips:
     description: |
       An array of 2-tuple items. Each item is a temperature in millicelsius
-      and a pwm cooling state. This depends on CONFIG_ROCKCHIP_SYSTEM_MONITOR.
+      and a pwm cooling state. The cooling state is an index into
+      cooling-levels. List the items in ascending temperature order. The
+      fan uses the state of the last item whose temperature is at or below
+      the measured temperature. This depends on CONFIG_ROCKCHIP_SYSTEM_MONITOR.
       With this property the fan cooling state is changed by the system
       monitor. Otherwise, the default thermal governor is used.
     $ref: /schemas/types.yaml#/definitions/uint32-matrix
@@ -61,6 +64,9 @@ properties:
 required:
   - compatible
   - pwms
+
+dependencies:
+  rockchip,temp-trips: [ cooling-levels ]
 
 additionalProperties: false
 
