@@ -134,16 +134,24 @@
 		regulator-name = "vdd_cpu";
 		regulator-boot-on;
 		regulator-always-on;
-		regulator-min-microvolt = <500000>;
-		regulator-max-microvolt = <1500000>;
-		vin-supply = <&vdd_cpu>;
+		regulator-min-microvolt = <954000>;
+		regulator-max-microvolt = <954000>;
 	};
 };
 
 /**********cpu**********/
 &cpu0 {
+	/delete-property/ operating-points-v2;
 	cpu-supply = <&vdd_cpu>;
 	status = "okay";
+};
+
+&cpu1 {
+	/delete-property/ operating-points-v2;
+};
+
+&cpu2 {
+	/delete-property/ operating-points-v2;
 };
 
 /**********display**********/
