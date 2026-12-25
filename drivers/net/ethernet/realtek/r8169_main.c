@@ -4517,7 +4517,8 @@ static void rtl_tx(struct net_device *dev, struct rtl8169_private *tp,
 
 	dirty_tx = tp->dirty_tx;
 
-	while (READ_ONCE(tp->cur_tx) != dirty_tx) {
+	/* Pairs with smp_wmb() in rtl8169_start_xmit(). */
+	while (smp_load_acquire(&tp->cur_tx) != dirty_tx) {
 		unsigned int entry = dirty_tx % NUM_TX_DESC;
 		u32 status;
 
