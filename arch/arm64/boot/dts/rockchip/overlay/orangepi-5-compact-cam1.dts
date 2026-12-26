@@ -54,8 +54,6 @@
 		target = <&i2c3>;
 
 		__overlay__ {
-			status = "okay";
-
 			vm149c-p1@c {
 				status = "okay";
 			};
@@ -75,22 +73,6 @@
 	};
 
 	fragment@7 {
-		target = <&rkcif>;
-
-		__overlay__ {
-			status = "okay";
-		};
-	};
-
-	fragment@8 {
-		target = <&rkcif_mmu>;
-
-		__overlay__ {
-			status = "okay";
-		};
-	};
-
-	fragment@9 {
 		target = <&rkisp1>;
 
 		__overlay__ {
@@ -98,7 +80,7 @@
 		};
 	};
 
-	fragment@10 {
+	fragment@8 {
 		target = <&isp1_mmu>;
 
 		__overlay__ {
