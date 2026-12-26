@@ -364,7 +364,7 @@
 
 	vcc_mipidcphy0: vcc-mipidcphy0-regulator {
 		compatible = "regulator-fixed";
-		regulator-name = "vcc_mipicsi1";
+		regulator-name = "vcc_mipidcphy0";
 		enable-active-high;
 	};
 
@@ -1097,7 +1097,7 @@
 	reset-gpios = <&gpio4 RK_PA5 GPIO_ACTIVE_HIGH>;
 	vpcie3v3-supply = <&vcc3v3_pcie2x1l0>;
 	rockchip,skip-scan-in-resume;
-	status = "okay";
+	status = "disabled";
 };
 
 //phy2
@@ -1110,8 +1110,7 @@
 //phy0
 &pcie2x1l2 {
 	reset-gpios = <&gpio4 RK_PA2 GPIO_ACTIVE_HIGH>;
-	rockchip,default-link-up;
-	status = "okay";
+	status = "disabled";
 };
 
 &pcie30phy {
