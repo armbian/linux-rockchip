@@ -543,6 +543,7 @@ struct rk806 {
 
 extern const struct regmap_config rk806_regmap_config;
 extern const struct of_device_id rk806_of_match[];
+int rk806_pinctrl_init(struct rk806 *rk806, struct device *dev);
 int rk806_device_init(struct rk806 *rk806);
 int rk806_device_exit(struct rk806 *rk806);
 int rk806_core_suspend(struct device *dev);
