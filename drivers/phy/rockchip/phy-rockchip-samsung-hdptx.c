@@ -3098,6 +3098,14 @@ static int rk_hdptx_phy_probe(struct platform_device *pdev)
 	reset_control_deassert(hdptx->rsts[RST_CMN].rstc);
 	reset_control_deassert(hdptx->rsts[RST_INIT].rstc);
 
+	/* Reset PHY state left active by UEFI GOP so first power_on configures PLL cleanly */
+	ret = pm_runtime_resume_and_get(dev);
+	if (ret < 0)
+		return dev_err_probe(dev, ret, "failed to resume runtime PM\n");
+
+	rk_hdptx_phy_disable(hdptx);
+	pm_runtime_put(dev);
+
 	return rk_hdptx_phy_clk_register(hdptx);
 }
 
