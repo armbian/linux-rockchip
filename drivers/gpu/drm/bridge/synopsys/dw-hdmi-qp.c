@@ -3407,7 +3407,7 @@ static u64 dw_hdmi_qp_get_avi_color_fmt(struct dw_hdmi_qp *hdmi, u32 depth)
 		break;
 	default:
 		dev_err(hdmi->dev, "can't get correct color format\n");
-		bus_format = MEDIA_BUS_FMT_YUV8_1X24;
+		bus_format = MEDIA_BUS_FMT_RGB888_1X24;
 		break;
 	}
 
@@ -3458,7 +3458,7 @@ static u64 dw_hdmi_qp_get_color_fmt(struct dw_hdmi_qp *hdmi)
 		break;
 	default:
 		dev_err(hdmi->dev, "can't get correct color format\n");
-		bus_format = MEDIA_BUS_FMT_YUV8_1X24;
+		bus_format = MEDIA_BUS_FMT_RGB888_1X24;
 		break;
 	}
 
@@ -3468,7 +3468,7 @@ static u64 dw_hdmi_qp_get_color_fmt(struct dw_hdmi_qp *hdmi)
 static void dw_hdmi_attach_properties(struct dw_hdmi_qp *hdmi)
 {
 	u32 val = 0;
-	u64 color = MEDIA_BUS_FMT_YUV8_1X24;
+	u64 color = MEDIA_BUS_FMT_RGB888_1X24;
 	u32 reg_val = 0, colorimetry = 0, ec = 0;
 	const struct dw_hdmi_property_ops *ops =
 				hdmi->plat_data->property_ops;
