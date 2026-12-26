@@ -5772,6 +5772,8 @@ static void vop2_power_off_all_pd(struct vop2 *vop2)
 		return;
 
 	list_for_each_entry_safe_reverse(pd, n, &vop2->pd_list_head, list) {
+		if (vop2->data->delayed_pd)
+			cancel_delayed_work(&pd->power_off_work);
 		if (vop2_power_domain_status(pd))
 			vop2_power_domain_off_by_disabled_vp(pd);
 		pd->on = false;
@@ -12419,8 +12421,21 @@ static void vop2_crtc_atomic_enable(struct drm_crtc *crtc, struct drm_atomic_sta
 	vop2_initial(crtc);
 	vcstate->vdisplay = vdisplay;
 	vcstate->mode_update = vop2_crtc_mode_update(crtc);
-	if (vcstate->mode_update)
+	{
+		unsigned long win_mask = vp->win_mask;
+		struct vop2_win *win;
+		int phys_id;
+
 		vop2_disable_all_planes_for_crtc(crtc);
+		for_each_set_bit(phys_id, &win_mask, ROCKCHIP_MAX_LAYER) {
+			win = vop2_find_win_by_phys_id(vop2, phys_id);
+			if (win && (win->feature & WIN_FEATURE_CLUSTER_MAIN)) {
+				VOP_CLUSTER_SET(vop2, win, enable, 0);
+				if (vop2->version != VOP_VERSION_RK3568)
+					VOP_CLUSTER_SET(vop2, win, afbc_enable, 0);
+			}
+		}
+	}
 
 	dclk_inv = (vcstate->bus_flags & DRM_BUS_FLAG_PIXDATA_DRIVE_NEGEDGE) ? 1 : 0;
 	val = (adjusted_mode->flags & DRM_MODE_FLAG_NHSYNC) ? 0 : BIT(HSYNC_POSITIVE);
