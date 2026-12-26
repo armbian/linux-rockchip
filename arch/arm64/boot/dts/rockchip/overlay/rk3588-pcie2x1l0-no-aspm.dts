@@ -1,0 +1,6 @@
+/dts-v1/;
+/plugin/;
+
+&pcie2x1l0 {
+	aspm-no-l0s;
+};
