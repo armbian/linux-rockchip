@@ -22,4 +22,11 @@
 			status = "okay";
 		};
 	};
+
+	fragment@3 {
+		target = <&gt9xx_0>;
+		__overlay__ {
+			status = "okay";
+		};
+	};
 };
