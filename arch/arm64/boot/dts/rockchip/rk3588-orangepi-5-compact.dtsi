@@ -1040,7 +1040,7 @@
 		touchscreen-swapped-x-y;
 		touchscreen-size-x = <1280>;
 		touchscreen-size-y = <800>;
-		status = "okay";
+		status = "disabled";
 	};
 };
 
