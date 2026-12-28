@@ -850,6 +850,7 @@
 };
 
 &rknpu {
+	interrupt-names = "npu_irq";
 	rknpu-supply = <&vdd_npu>;
 	status = "okay";
 };
