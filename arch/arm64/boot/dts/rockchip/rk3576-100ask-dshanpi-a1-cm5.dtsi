@@ -144,9 +144,50 @@
 	status = "okay";
 };
 
+/*
+ * rk3576.dtsi describes the GPU for the kbase driver.
+ * Panfrost needs lowercase interrupt names and the CRU clock as its core clock.
+ */
 &gpu {
+	clocks = <&cru CLK_GPU>;
+	clock-names = "core";
+	interrupt-names = "gpu", "mmu", "job";
 	mali-supply = <&vdd_gpu_s0>;
 	status = "okay";
+};
+
+/*
+ * The module ships with an RK3576, with an RK3576J, or without an SoC.
+ * Panfrost cannot identify the SoC version and drops every OPP that has
+ * opp-supported-hw. Enable only the RK3576J/M OPPs. Their voltages are
+ * sufficient for all versions.
+ */
+&gpu_opp_table {
+	opp-j-m-300000000 {
+		/delete-property/ opp-supported-hw;
+	};
+
+	opp-j-m-400000000 {
+		/delete-property/ opp-supported-hw;
+	};
+
+	opp-j-m-500000000 {
+		/delete-property/ opp-supported-hw;
+	};
+
+	opp-j-m-600000000 {
+		/delete-property/ opp-supported-hw;
+	};
+
+	/* Panfrost ignores opp-microvolt-L*. Use the voltage of the slowest bin. */
+	opp-j-m-700000000 {
+		opp-microvolt = <775000 775000 950000>;
+		/delete-property/ opp-supported-hw;
+	};
+
+	opp-j-m-800000000 {
+		/delete-property/ opp-supported-hw;
+	};
 };
 
 /*
@@ -221,6 +262,14 @@
 		wifi_reg_on_h: wifi-reg-on-h {
 			rockchip,pins = <4 RK_PB0 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
+	};
+};
+
+/* The GPU power domain needs its clocks on during power transitions. */
+&power {
+	power-domain@RK3576_PD_GPU {
+		clocks = <&cru CLK_GPU>, <&cru PCLK_GPU_ROOT>;
+		#power-domain-cells = <0>;
 	};
 };
 
@@ -371,6 +420,15 @@
 	pinctrl-0 = <&uart7m0_xfer &uart7m0_ctsn &uart7m0_rtsn>;
 	uart-has-rtscts;
 	status = "okay";
+};
+
+/*
+ * The GPU power domain does not control this supply.
+ * If the kernel turns the unused supply off before Panfrost probes,
+ * the power domain fails to power up and the kernel panics.
+ */
+&vdd_gpu_s0 {
+	regulator-always-on;
 };
 
 &vdpp {
