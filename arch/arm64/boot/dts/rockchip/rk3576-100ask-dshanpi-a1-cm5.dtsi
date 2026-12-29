@@ -157,39 +157,35 @@
 };
 
 /*
- * Panfrost sets no supported-hw value, so the OPP core drops every OPP that
- * has opp-supported-hw. Remove the property from the standard RK3576 OPPs.
- * This is only valid for the standard RK3576. The RK3576S and RK3576J/M need
- * higher voltages, and their own OPPs are still dropped.
+ * The module ships with an RK3576, with an RK3576J, or without an SoC.
+ * Panfrost cannot identify the SoC version and drops every OPP that has
+ * opp-supported-hw. Enable only the RK3576J/M OPPs. Their voltages are
+ * sufficient for all versions.
  */
 &gpu_opp_table {
-	opp-300000000 {
+	opp-j-m-300000000 {
 		/delete-property/ opp-supported-hw;
 	};
 
-	opp-400000000 {
+	opp-j-m-400000000 {
 		/delete-property/ opp-supported-hw;
 	};
 
-	opp-500000000 {
+	opp-j-m-500000000 {
 		/delete-property/ opp-supported-hw;
 	};
 
-	opp-600000000 {
+	opp-j-m-600000000 {
 		/delete-property/ opp-supported-hw;
 	};
 
 	/* Panfrost ignores opp-microvolt-L*. Use the voltage of the slowest bin. */
-	opp-700000000 {
-		opp-microvolt = <750000 750000 875000>;
+	opp-j-m-700000000 {
+		opp-microvolt = <775000 775000 950000>;
 		/delete-property/ opp-supported-hw;
 	};
 
-	opp-800000000 {
-		/delete-property/ opp-supported-hw;
-	};
-
-	opp-900000000 {
+	opp-j-m-800000000 {
 		/delete-property/ opp-supported-hw;
 	};
 };
