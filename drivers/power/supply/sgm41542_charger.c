@@ -817,10 +817,11 @@ static ssize_t registers_store(struct device *dev,
 }
 static DEVICE_ATTR_RW(registers);
 
-static void sgm4154x_create_device_node(struct device *dev)
-{
-	device_create_file(dev, &dev_attr_registers);
-}
+static struct attribute *sgm4154x_attrs[] = {
+	&dev_attr_registers.attr,
+	NULL
+};
+ATTRIBUTE_GROUPS(sgm4154x);
 
 static irqreturn_t sgm4154x_irq_handler_thread(int irq, void *private)
 {
@@ -951,16 +952,16 @@ static int sgm4154x_hw_init(struct sgm4154x_device *sgm)
 			SGM4154x_ICHRG_I_MAX_uA;
 		sgm->init_data.max_vreg = SGM4154x_VREG_V_DEF_uV;
 	}
-	if (!bat_info->constant_charge_current_max_ua)
+	if (bat_info->constant_charge_current_max_ua <= 0)
 		bat_info->constant_charge_current_max_ua =
 					SGM4154x_ICHRG_I_MAX_uA;
-	if (!bat_info->constant_charge_voltage_max_uv)
+	if (bat_info->constant_charge_voltage_max_uv <= 0)
 		bat_info->constant_charge_voltage_max_uv =
 			SGM4154x_VREG_V_DEF_uV;
-	if (!bat_info->precharge_current_ua)
+	if (bat_info->precharge_current_ua <= 0)
 		bat_info->precharge_current_ua =
 			SGM4154x_PRECHRG_I_DEF_uA;
-	if (!bat_info->charge_term_current_ua)
+	if (bat_info->charge_term_current_ua <= 0)
 		bat_info->charge_term_current_ua =
 			SGM4154x_TERMCHRG_I_DEF_uA;
 	if (!sgm->init_data.max_ichg)
@@ -1307,7 +1308,7 @@ static int sgm4154x_probe(struct i2c_client *client,
 	ret = sgm4154x_hw_chipid_detect(sgm);
 	if ((ret & SGM4154x_PN_MASK) != SGM4154x_PN_ID) {
 		pr_info("[%s] device not found !\n", __func__);
-		return ret;
+		return -ENODEV;
 	}
 
 	device_init_wakeup(dev, 1);
@@ -1319,7 +1320,7 @@ static int sgm4154x_probe(struct i2c_client *client,
 						IRQF_ONESHOT,
 						"sgm41542-irq", sgm);
 		if (ret)
-			goto error_out;
+			return ret;
 		enable_irq_wake(client->irq);
 	}
 
@@ -1342,24 +1343,28 @@ static int sgm4154x_probe(struct i2c_client *client,
 	ret = sgm4154x_set_otg_voltage(sgm, 5000000);
 	if (ret) {
 		dev_err(sgm->dev, "set OTG voltage error!\n");
-		return ret;
+		goto error_out;
 	}
 
 	ret = sgm4154x_set_otg_current(sgm, 1200000);
 	if (ret) {
 		dev_err(sgm->dev, "set OTG current error!\n");
-		return ret;
+		goto error_out;
 	}
 
 	sgm->sgm_monitor_wq = alloc_ordered_workqueue("%s",
 			WQ_MEM_RECLAIM | WQ_FREEZABLE, "sgm-monitor-wq");
+	if (!sgm->sgm_monitor_wq) {
+		ret = -ENOMEM;
+		goto error_out;
+	}
 	INIT_DELAYED_WORK(&sgm->sgm_delay_work, sgm_charger_work);
 
 	sgm4154x_vbus_regulator_register(sgm);
-	sgm4154x_create_device_node(sgm->dev);
-	return ret;
-error_out:
+	return 0;
 
+error_out:
+	unregister_pm_notifier(&sgm->pm_nb);
 	return ret;
 }
 
@@ -1367,9 +1372,9 @@ static void sgm4154x_charger_remove(struct i2c_client *client)
 {
 	struct sgm4154x_device *sgm = i2c_get_clientdata(client);
 
+	unregister_pm_notifier(&sgm->pm_nb);
+	cancel_delayed_work_sync(&sgm->sgm_delay_work);
 	destroy_workqueue(sgm->sgm_monitor_wq);
-	regulator_unregister(sgm->otg_rdev);
-	power_supply_unregister(sgm->charger);
 	mutex_destroy(&sgm->lock);
 }
 
@@ -1400,6 +1405,7 @@ static struct i2c_driver sgm4154x_driver = {
 	.driver = {
 		.name = "sgm4154x-charger",
 		.of_match_table = sgm4154x_of_match,
+		.dev_groups = sgm4154x_groups,
 	},
 	.probe = sgm4154x_probe,
 	.remove = sgm4154x_charger_remove,
