@@ -8,6 +8,8 @@
  */
 
 #include <linux/delay.h>
+#include <linux/devm-helpers.h>
+#include <linux/extcon.h>
 #include <linux/i2c.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
@@ -153,6 +155,7 @@ module_param_named(dbg_level, dbg_enable, int, 0644);
 #define SGM4154x_IINDPM_I_MASK		GENMASK(4, 0)
 #define SGM4154x_IINDPM_I_MIN_uA	100000
 #define SGM4154x_IINDPM_I_MAX_uA	3800000
+#define SGM4154x_IINDPM_I_STEP_MAX_uA	3100000
 #define SGM4154x_IINDPM_STEP_uA		100000
 #define SGM4154x_IINDPM_DEF_uA		2400000
 
@@ -219,16 +222,21 @@ struct sgm4154x_device {
 	struct power_supply *charger;
 	struct mutex lock;
 	struct mutex i2c_rw_lock;
+	struct mutex limit_lock; /* input current limit and its owner */
 	struct regmap *regmap;
 
 	char model_name[I2C_NAME_SIZE];
 	int device_id;
 
 	struct sgm4154x_init_data init_data;
-	struct sgm4154x_state state;
 	struct regulator_dev *otg_rdev;
 	struct notifier_block pm_nb;
 	int input_current;
+	bool input_current_fixed;
+	struct extcon_dev *edev;
+	struct work_struct source_work;
+	struct notifier_block extcon_nb;
+	struct notifier_block psy_nb;
 	bool sgm4154x_suspend_flag;
 	bool watchdog_enable;
 	struct workqueue_struct *sgm_monitor_wq;
@@ -420,8 +428,13 @@ static int sgm4154x_set_input_curr_lim(struct sgm4154x_device *sgm, int iindpm)
 	if ((iindpm > SGM4154x_IINDPM_I_MAX_uA) || (iindpm > sgm->init_data.ilim))
 		iindpm = min(SGM4154x_IINDPM_I_MAX_uA, sgm->init_data.ilim);
 
+	/* The steps end at 3.1 A. The last field value is 3.8 A. */
+	if (iindpm < SGM4154x_IINDPM_I_MAX_uA)
+		iindpm = min(iindpm, SGM4154x_IINDPM_I_STEP_MAX_uA);
+
 	sgm->input_current = iindpm;
 	reg_val = (iindpm-SGM4154x_IINDPM_I_MIN_uA) / SGM4154x_IINDPM_STEP_uA;
+	reg_val = min_t(int, reg_val, SGM4154x_IINDPM_I_MASK);
 
 	ret = regmap_update_bits(sgm->regmap,
 				 SGM4154x_CHRG_CTRL_0,
@@ -671,7 +684,11 @@ static int sgm4154x_charger_set_property(struct power_supply *psy,
 		break;
 
 	case POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT:
+		mutex_lock(&sgm->limit_lock);
 		ret = sgm4154x_set_input_curr_lim(sgm, val->intval);
+		if (!ret)
+			sgm->input_current_fixed = true;
+		mutex_unlock(&sgm->limit_lock);
 		break;
 	case POWER_SUPPLY_PROP_CONSTANT_CHARGE_CURRENT:
 		ret = sgm4154x_set_ichrg_curr(sgm, val->intval);
@@ -702,7 +719,6 @@ static int sgm4154x_charger_get_property(struct power_supply *psy,
 		mutex_unlock(&sgm->lock);
 		return ret;
 	}
-	sgm->state = state;
 	mutex_unlock(&sgm->lock);
 
 	switch (psp) {
@@ -823,10 +839,97 @@ static struct attribute *sgm4154x_attrs[] = {
 };
 ATTRIBUTE_GROUPS(sgm4154x);
 
+static bool sgm4154x_cable_is(struct sgm4154x_device *sgm, unsigned int cable)
+{
+	return sgm->edev && extcon_get_state(sgm->edev, cable) > 0;
+}
+
+static int sgm4154x_config_input_curr_lim(struct sgm4154x_device *sgm, u8 chrg_type)
+{
+	union power_supply_propval online, max = {};
+	struct power_supply *typec;
+	int ilim;
+
+	/* The USB PD contract or the USB-C current of the source */
+	typec = power_supply_get_by_phandle(sgm->dev->of_node, "sgm,typec-port");
+	if (!IS_ERR_OR_NULL(typec)) {
+		if (!power_supply_get_property(typec, POWER_SUPPLY_PROP_ONLINE, &online) &&
+		    online.intval)
+			power_supply_get_property(typec, POWER_SUPPLY_PROP_CURRENT_MAX, &max);
+		power_supply_put(typec);
+	}
+
+	if (max.intval > 0)
+		ilim = max.intval;
+	else if (chrg_type == SGM4154x_USB_DCP || sgm4154x_cable_is(sgm, EXTCON_CHG_USB_DCP))
+		ilim = SGM4154x_IINDPM_DEF_uA;
+	else if (chrg_type == SGM4154x_USB_CDP || sgm4154x_cable_is(sgm, EXTCON_CHG_USB_CDP))
+		ilim = 1500000;
+	else
+		ilim = DEFAULT_INPUT_CURRENT;
+
+	return sgm4154x_set_input_curr_lim(sgm, ilim);
+}
+
+static int sgm4154x_update_input_curr_lim(struct sgm4154x_device *sgm)
+{
+	struct sgm4154x_state state;
+	int ret;
+
+	/* Read the state under the lock. An old state must not set the limit. */
+	mutex_lock(&sgm->limit_lock);
+	ret = sgm4154x_get_state(sgm, &state);
+	if (ret || !state.vbus_gd)
+		goto out_unlock;
+
+	/* Keep a limit that a charger manager sets. */
+	if (!sgm->input_current_fixed)
+		ret = sgm4154x_config_input_curr_lim(sgm, state.chrg_type);
+	else if (sgm->input_current >= DEFAULT_INPUT_CURRENT)
+		ret = sgm4154x_set_input_curr_lim(sgm, sgm->input_current);
+
+out_unlock:
+	mutex_unlock(&sgm->limit_lock);
+
+	return ret;
+}
+
+/* The source type can arrive after the VBUS interrupt. */
+static void sgm4154x_source_work(struct work_struct *work)
+{
+	struct sgm4154x_device *sgm = container_of(work, struct sgm4154x_device, source_work);
+
+	sgm4154x_update_input_curr_lim(sgm);
+}
+
+static int sgm4154x_extcon_event(struct notifier_block *nb, unsigned long event, void *data)
+{
+	struct sgm4154x_device *sgm = container_of(nb, struct sgm4154x_device, extcon_nb);
+
+	queue_work(system_freezable_wq, &sgm->source_work);
+
+	return NOTIFY_OK;
+}
+
+static int sgm4154x_psy_event(struct notifier_block *nb, unsigned long event, void *data)
+{
+	struct sgm4154x_device *sgm = container_of(nb, struct sgm4154x_device, psy_nb);
+	struct power_supply *psy = data;
+
+	if (psy != sgm->charger && psy->desc->type == POWER_SUPPLY_TYPE_USB)
+		queue_work(system_freezable_wq, &sgm->source_work);
+
+	return NOTIFY_OK;
+}
+
+static void sgm4154x_unreg_psy_notifier(void *data)
+{
+	power_supply_unreg_notifier(data);
+}
+
 static irqreturn_t sgm4154x_irq_handler_thread(int irq, void *private)
 {
 	struct sgm4154x_device *sgm4154x = private;
-	struct sgm4154x_state state;
 	int ret;
 	u8 addr;
 	int val;
@@ -837,20 +940,10 @@ static irqreturn_t sgm4154x_irq_handler_thread(int irq, void *private)
 			dev_err(sgm4154x->dev, "read addr[0x%x] error!\n", addr);
 		DBG("[0x%x]: 0x%x\n", addr, val);
 	}
-	ret = sgm4154x_get_state(sgm4154x, &state);
+	ret = sgm4154x_update_input_curr_lim(sgm4154x);
 	if (ret) {
-		dev_err(sgm4154x->dev, "get state error!\n");
+		dev_err(sgm4154x->dev, "set input current error!\n");
 		return IRQ_NONE;
-	}
-	sgm4154x->state = state;
-	if (state.vbus_gd) {
-		if (sgm4154x->input_current >= DEFAULT_INPUT_CURRENT) {
-			ret = sgm4154x_set_input_curr_lim(sgm4154x, sgm4154x->input_current);
-			if (ret) {
-				dev_err(sgm4154x->dev, "set input current error!\n");
-				return IRQ_NONE;
-			}
-		}
 	}
 	power_supply_changed(sgm4154x->charger);
 
@@ -1000,19 +1093,22 @@ static int sgm4154x_hw_init(struct sgm4154x_device *sgm)
 		goto err_out;
 	}
 
+	ret = sgm4154x_set_ichrg_curr(sgm,
+				      bat_info->constant_charge_current_max_ua);
+	if (ret)
+		goto err_out;
+
 	if (!(chrg_stat & SGM4154x_PG_STAT)) {
 		ret = sgm4154x_set_input_curr_lim(sgm, DEFAULT_INPUT_CURRENT);
 		if (ret)
 			goto err_out;
-		ret = sgm4154x_set_ichrg_curr(sgm,
-			      bat_info->constant_charge_current_max_ua);
-		if (ret)
-			goto err_out;
-
-		ret = sgm4154x_disable_charger(sgm);
-		if (ret)
-			goto err_out;
 	}
+
+	/* Charging starts when VBUS arrives. */
+	ret = sgm4154x_enable_charger(sgm);
+	if (ret)
+		goto err_out;
+
 	ret = sgm4154x_set_vac_ovp(sgm);
 	if (ret)
 		goto err_out;
@@ -1288,6 +1384,7 @@ static int sgm4154x_probe(struct i2c_client *client,
 	sgm->dev = dev;
 
 	mutex_init(&sgm->lock);
+	mutex_init(&sgm->limit_lock);
 
 	strncpy(sgm->model_name, id->name, I2C_NAME_SIZE);
 
@@ -1309,6 +1406,12 @@ static int sgm4154x_probe(struct i2c_client *client,
 	if ((ret & SGM4154x_PN_MASK) != SGM4154x_PN_ID) {
 		pr_info("[%s] device not found !\n", __func__);
 		return -ENODEV;
+	}
+
+	if (device_property_present(dev, "extcon")) {
+		sgm->edev = extcon_get_edev_by_phandle(dev, 0);
+		if (IS_ERR(sgm->edev))
+			return dev_err_probe(dev, PTR_ERR(sgm->edev), "no extcon\n");
 	}
 
 	device_init_wakeup(dev, 1);
@@ -1361,8 +1464,32 @@ static int sgm4154x_probe(struct i2c_client *client,
 	INIT_DELAYED_WORK(&sgm->sgm_delay_work, sgm_charger_work);
 
 	sgm4154x_vbus_regulator_register(sgm);
+
+	ret = devm_work_autocancel(dev, &sgm->source_work, sgm4154x_source_work);
+	if (ret)
+		goto error_wq;
+
+	if (sgm->edev) {
+		sgm->extcon_nb.notifier_call = sgm4154x_extcon_event;
+		ret = devm_extcon_register_notifier_all(dev, sgm->edev, &sgm->extcon_nb);
+		if (ret)
+			goto error_wq;
+	}
+
+	sgm->psy_nb.notifier_call = sgm4154x_psy_event;
+	ret = power_supply_reg_notifier(&sgm->psy_nb);
+	if (!ret)
+		ret = devm_add_action_or_reset(dev, sgm4154x_unreg_psy_notifier, &sgm->psy_nb);
+	if (ret)
+		goto error_wq;
+
+	/* No interrupt arrives when VBUS is present at probe. */
+	queue_work(system_freezable_wq, &sgm->source_work);
+
 	return 0;
 
+error_wq:
+	destroy_workqueue(sgm->sgm_monitor_wq);
 error_out:
 	unregister_pm_notifier(&sgm->pm_nb);
 	return ret;

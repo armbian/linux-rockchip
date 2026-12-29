@@ -9,6 +9,12 @@ Required properties:
 - input-current-limit-microamp: integer, input current value in uA drained by the
 				charger from the power source.Default: 500000 uA (500mA)
 
+Optional properties:
+- extcon: phandle of the USB PHY that detects the charger type
+- sgm,typec-port: phandle of the USB-C port controller. The driver uses the
+		  current of the USB PD contract or of the USB-C source.
+  Without a known source type, the input limit is 500 mA.
+
 child nodes:
 - vbus5v0_typec:
   Usage: optional
