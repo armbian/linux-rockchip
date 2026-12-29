@@ -425,7 +425,7 @@ static int cw_get_current(struct cw_battery *cw_bat)
 	else if ((cw_bat->fw_version != 0) && ((cw_bat->fw_version & 0xC0) == CW2218_MARK))
 		cw_current = cw_current * 3815 / cw_bat->user_rsense;
 	else {
-		cw_bat->cw_current = 0;
+		cw_current = 0;
 		dev_err(cw_bat->dev, "error! cw221x firmware read error!\n");
 	}
 
@@ -782,14 +782,12 @@ static int cw_battery_get_property(struct power_supply *psy,
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_FULL;
 		break;
 	case POWER_SUPPLY_PROP_STATUS:
-		if (cw_bat->ui_soc == 100 * 1000)
+		if (!power_supply_is_system_supplied())
+			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+		else if (cw_bat->ui_soc == 100)
 			val->intval = POWER_SUPPLY_STATUS_FULL;
-		else {
-			if (power_supply_is_system_supplied())
-				val->intval = POWER_SUPPLY_STATUS_CHARGING;
-			else
-				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
-		}
+		else
+			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
 	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
@@ -881,15 +879,20 @@ static int cw221X_probe(struct i2c_client *client, const struct i2c_device_id *i
 	psy_desc->num_properties = ARRAY_SIZE(cw_battery_properties);
 	psy_desc->get_property = cw_battery_get_property;
 	psy_desc->set_property = cw_battery_set_property;
+
+	cw_bat->cwfg_workqueue = create_singlethread_workqueue("cwfg_gauge");
+	if (!cw_bat->cwfg_workqueue)
+		return -ENOMEM;
+	INIT_DELAYED_WORK(&cw_bat->battery_delay_work, cw_bat_work);
+
 	cw_bat->cw_bat = devm_power_supply_register(&client->dev, psy_desc, &psy_cfg);
 	if (IS_ERR(cw_bat->cw_bat)) {
 		ret = PTR_ERR(cw_bat->cw_bat);
 		dev_err(cw_bat->dev, "failed to register battery: %d\n", ret);
+		destroy_workqueue(cw_bat->cwfg_workqueue);
 		return ret;
 	}
 
-	cw_bat->cwfg_workqueue = create_singlethread_workqueue("cwfg_gauge");
-	INIT_DELAYED_WORK(&cw_bat->battery_delay_work, cw_bat_work);
 	queue_delayed_work(cw_bat->cwfg_workqueue,
 			   &cw_bat->battery_delay_work,
 			   msecs_to_jiffies(queue_start_work_time));
