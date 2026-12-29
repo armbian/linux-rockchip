@@ -4912,7 +4912,7 @@ static void dw_dp_bridge_atomic_pre_enable(struct drm_bridge *bridge,
 	if (dp->split_mode || dp->dual_connector_split)
 		drm_mode_convert_to_origin_mode(m);
 
-	if (dp->panel)
+	if (dp->panel && !dp->panel->prepared)
 		drm_panel_prepare(dp->panel);
 }
 
@@ -5068,7 +5068,7 @@ static enum drm_connector_status dw_dp_bridge_detect(struct drm_bridge *bridge)
 	struct dw_dp *dp = bridge_to_dp(bridge);
 	enum drm_connector_status status = connector_status_connected;
 
-	if (dp->panel)
+	if (dp->panel && !dp->panel->prepared)
 		drm_panel_prepare(dp->panel);
 
 	if (!dw_dp_detect(dp)) {
