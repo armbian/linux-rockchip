@@ -535,6 +535,7 @@ struct rk806 {
 	struct regmap_field *rmap_fields[F_MAX_FIELDS];
 	/* IRQ Data */
 	int irq;
+	bool irq_disabled;
 	struct regmap_irq_chip_data *irq_data;
 	struct rk806_platform_data *pdata;
 	struct rk806_pin_info *pins;
