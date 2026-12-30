@@ -11,6 +11,7 @@
  */
 
 #include <linux/math.h>
+#include <linux/math64.h>
 
 #include "spi-mcu-joypad.h"
 
@@ -43,23 +44,25 @@ static void apply_radial_deadzone(s32 *px, s32 *py, u32 deadzone)
 	s32 y = *py;
 	u64 mag_sq = (s64)x * x + (s64)y * y;
 	u64 dead_sq = (u64)deadzone * deadzone;
+	s64 scale;
+	s32 div;
 	u32 mag;
 
 	if (deadzone == 0)
 		return;
 
-	if (mag_sq <= dead_sq) {
+	if (mag_sq <= dead_sq || deadzone >= MCU_AXIS_MAX) {
 		*px = 0;
 		*py = 0;
 		return;
 	}
 
-	/* Rescale: map [deadzone..max_dist] -> [0..max_dist]. */
+	/* Rescale: map [deadzone..AXIS_MAX] -> [0..AXIS_MAX]. */
 	mag = int_sqrt(mag_sq);
-	if (mag > 0) {
-		*px = (s32)((s64)x * (mag - deadzone) / mag);
-		*py = (s32)((s64)y * (mag - deadzone) / mag);
-	}
+	scale = (s64)(mag - deadzone) * MCU_AXIS_MAX;
+	div = mag * (MCU_AXIS_MAX - deadzone);
+	*px = clamp_t(s64, div_s64(x * scale, div), MCU_AXIS_MIN, MCU_AXIS_MAX);
+	*py = clamp_t(s64, div_s64(y * scale, div), MCU_AXIS_MIN, MCU_AXIS_MAX);
 }
 
 static s32 apply_linear_deadzone(s32 val, u32 deadzone)
@@ -76,8 +79,8 @@ static s32 apply_linear_deadzone(s32 val, u32 deadzone)
 		return 0;
 
 	/* Rescale: [deadzone..AXIS_MAX] -> [0..AXIS_MAX]. */
-	return sign * (s32)(((s64)(abs_val - deadzone) * MCU_AXIS_MAX) /
-			    (MCU_AXIS_MAX - (s32)deadzone));
+	return sign * ((abs_val - (s32)deadzone) * MCU_AXIS_MAX /
+		       (MCU_AXIS_MAX - (s32)deadzone));
 }
 
 /*
