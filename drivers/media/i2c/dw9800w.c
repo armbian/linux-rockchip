@@ -597,28 +597,30 @@ static int dw9800w_check_id(struct dw9800w_device *dw9800w_dev)
 	__dw9800w_set_power(dw9800w_dev, true);
 	ret = dw9800w_read_reg(client, DW9800W_REG_CHIP_ID, 1, &pid);
 
-	if (pid != DW9800W_CHIP_ID) {
-		dev_err(dev, "Unexpected sensor id(%06x), ret(%d)\n", pid, ret);
-		return -ENODEV;
+	if (ret) {
+		dev_err(dev, "read chip id failed(%d)\n", ret);
+		return ret;
 	}
 
-	dev_info(&dw9800w_dev->client->dev,
-		 "Detected dw9800w vcm id:0x%x\n", DW9800W_CHIP_ID);
+	if (pid != DW9800W_CHIP_ID)
+		dev_warn(dev, "chip id 0x%02x != expected 0x%02x, continuing\n",
+			 pid, DW9800W_CHIP_ID);
+
+	dev_info(dev, "Detected dw9800w vcm id:0x%x\n", pid);
 	return 0;
 }
 static int dw9800w_probe_init(struct i2c_client *client)
 {
-	int ret = 0;
+	int ret;
 
 	/* Default goto power down mode when finished probe */
 	ret = dw9800w_write_reg(client, 0x02, 1, 0x01);
-	if (ret)
-		goto err;
+	if (ret) {
+		dev_err(&client->dev, "probe init failed with error %d\n", ret);
+		return ret;
+	}
 
 	return 0;
-err:
-	dev_err(&client->dev, "probe init failed with error %d\n", ret);
-	return -1;
 }
 
 static int dw9800w_configure_regulators(struct dw9800w_device *dw9800w_dev)
@@ -733,7 +735,9 @@ static int dw9800w_probe(struct i2c_client *client,
 		goto err_power_off;
 
 	/* enter power down mode */
-	dw9800w_probe_init(client);
+	ret = dw9800w_probe_init(client);
+	if (ret)
+		goto err_power_off;
 
 	v4l2_i2c_subdev_init(&dw9800w_dev->sd, client, &dw9800w_ops);
 	dw9800w_dev->sd.flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
