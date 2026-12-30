@@ -415,6 +415,10 @@ static const struct snd_soc_dapm_route es8328_dapm_routes[] = {
 	{ "Left ADC", NULL, "ADC DIG" },
 	{ "Right ADC", NULL, "ADC DIG" },
 
+	/* This bias generator also supplies the ADC. */
+	{ "Left ADC", NULL, "Mic Bias Gen" },
+	{ "Right ADC", NULL, "Mic Bias Gen" },
+
 	{ "Mic Bias", NULL, "Mic Bias Gen" },
 
 	{ "Left Line Mux", "Line 1", "LINPUT1" },
