@@ -16,8 +16,11 @@ static int mcu_led_mc_set(struct led_classdev *cdev,
 			   enum led_brightness brightness)
 {
 	struct mcu_joypad *mjp = dev_get_drvdata(cdev->dev->parent);
+	int ring = lcdev_to_mccdev(cdev) - mjp->mc_leds;
 
+	/* cdev->brightness can be old when a trigger stops. */
 	mutex_lock(&mjp->tx_lock);
+	mjp->led_level[ring] = brightness;
 	mjp->led_dirty = true;
 	mutex_unlock(&mjp->tx_lock);
 
@@ -129,7 +132,7 @@ int mcu_joypad_leds_register(struct mcu_joypad *mjp)
 {
 	int i, j, err;
 
-	mjp->led_mode   = 1; /* Solid  */
+	mjp->led_mode   = MCU_LED_MODE_PER_LED;
 	mjp->led_switch = 1; /* On     */
 	mjp->led_speed  = 0; /* Static */
 
@@ -157,6 +160,7 @@ int mcu_joypad_leds_register(struct mcu_joypad *mjp)
 			return -ENOMEM;
 
 		cdev->brightness = 128;
+		mjp->led_level[i] = cdev->brightness;
 		cdev->max_brightness = 255;
 		cdev->brightness_set_blocking = mcu_led_mc_set;
 

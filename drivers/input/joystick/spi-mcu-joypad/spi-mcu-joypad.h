@@ -45,6 +45,9 @@
 #define MCU_LEDS_PER_RING	8	/* Physical LEDs per stick */
 #define MCU_LED_RINGS		2	/* Left + right stick */
 
+/* Modes 1 to 4 show one colour or effect on both rings. */
+#define MCU_LED_MODE_PER_LED	5
+
 /* Number of analog axes reported by the MCU. */
 #define MCU_NUM_AXES		6
 
@@ -122,6 +125,7 @@ struct mcu_joypad {
 	/* LED subsystem state — two rings (left/right stick). */
 	struct led_classdev_mc	mc_leds[MCU_LED_RINGS];
 	struct mc_subled	subled_info[MCU_LED_RINGS][MCU_LED_COLORS];
+	u8			led_level[MCU_LED_RINGS];	/* requested brightness */
 	u8			led_mode;
 	u8			led_switch;
 	u8			led_speed;

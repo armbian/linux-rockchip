@@ -65,7 +65,6 @@ static u16 mcu_crc16_xmodem(const u8 *data, size_t len)
  */
 void mcu_joypad_encode_leds(struct mcu_joypad *mjp)
 {
-	u8 level;
 	u16 crc;
 	int ring, slot;
 
@@ -73,11 +72,12 @@ void mcu_joypad_encode_leds(struct mcu_joypad *mjp)
 	mjp->tx_buf[MCU_TX_LED_SWITCH] = mjp->led_switch;
 	mjp->tx_buf[MCU_TX_LED_SPEED]  = mjp->led_speed;
 
-	level = mjp->mc_leds[0].led_cdev.brightness;
-	mjp->tx_buf[MCU_TX_LED_LEVEL] = level;
+	/* The MCU uses this level for its own effects only. */
+	mjp->tx_buf[MCU_TX_LED_LEVEL] = mjp->led_level[0];
 
 	for (ring = 0; ring < MCU_LED_RINGS; ring++) {
 		struct mc_subled *sub = mjp->mc_leds[ring].subled_info;
+		u8 level = mjp->led_level[ring];
 		u8 r = scale_component(sub[0].intensity, level);
 		u8 g = scale_component(sub[1].intensity, level);
 		u8 b = scale_component(sub[2].intensity, level);
