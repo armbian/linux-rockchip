@@ -138,7 +138,9 @@ static int aw87391_disable(struct aw87391_priv *aw)
 	if (aw->enable_gpiod || aw->vcc)
 		aw->initialized = false;
 
-	aw->powered = false;
+	/* Without a power control, only the OFF write turns the amplifier off. */
+	if (!ret || aw->enable_gpiod || aw->vcc)
+		aw->powered = false;
 
 	return ret;
 }
