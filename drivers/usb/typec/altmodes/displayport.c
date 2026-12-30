@@ -27,6 +27,9 @@ enum {
 	DP_CONF_DUAL_D,
 };
 
+/* A partner sends its HPD about 0.4 s after Configure */
+#define DP_HPD_WAIT		msecs_to_jiffies(1500)
+
 /* Pin assignments that use USB3.1 Gen2 signaling to carry DP protocol */
 #define DP_PIN_ASSIGN_GEN2_BR_MASK	(BIT(DP_PIN_ASSIGN_A) | \
 					 BIT(DP_PIN_ASSIGN_B))
@@ -64,6 +67,10 @@ struct dp_altmode {
 
 	struct mutex lock; /* device lock */
 	struct work_struct work;
+	struct delayed_work hpd_work;
+	bool hpd_lost;		/* the port's "vbus-floating" */
+	bool hpd_wait;		/* no HPD from the partner since Configure */
+	bool hpd_assumed;
 	struct typec_altmode *alt;
 	const struct typec_altmode *port;
 	struct fwnode_handle *connector_fwnode;
@@ -184,12 +191,25 @@ static int dp_altmode_configured(struct dp_altmode *dp)
 		dp->pending_hpd = false;
 	}
 
+	/* USB only: no HPD to wait for, and an assumed one is over */
+	if (!DP_CONF_CURRENTLY(dp->data.conf) && dp->hpd_assumed) {
+		dp->hpd_assumed = false;
+		dp->data.status &= ~DP_STATUS_HPD_STATE;
+		drm_connector_oob_hotplug_event(dp->connector_fwnode);
+	}
+
+	dp->hpd_wait = dp->hpd_lost && !dp->hpd &&
+		       DP_CONF_CURRENTLY(dp->data.conf);
+	if (dp->hpd_wait)
+		mod_delayed_work(system_wq, &dp->hpd_work, DP_HPD_WAIT);
+
 	return dp_altmode_notify(dp);
 }
 
 static int dp_altmode_configure_vdm(struct dp_altmode *dp, u32 conf)
 {
 	int svdm_version = typec_altmode_get_svdm_version(dp->alt);
+	bool hpd_wait = dp->hpd_wait;
 	u32 header;
 	int ret;
 
@@ -197,16 +217,21 @@ static int dp_altmode_configure_vdm(struct dp_altmode *dp, u32 conf)
 		return svdm_version;
 
 	header = DP_HEADER(dp, svdm_version, DP_CMD_CONFIGURE);
+	/* The ACK starts the wait for HPD again */
+	dp->hpd_wait = false;
 	ret = typec_altmode_notify(dp->alt, TYPEC_STATE_SAFE, &dp->data);
 	if (ret) {
 		dev_err(&dp->alt->dev,
 			"unable to put to connector to safe mode\n");
+		dp->hpd_wait = hpd_wait;
 		return ret;
 	}
 
 	ret = typec_altmode_vdm(dp->alt, header, &conf, 2);
-	if (ret)
+	if (ret) {
+		dp->hpd_wait = hpd_wait;
 		dp_altmode_notify(dp);
+	}
 
 	return ret;
 }
@@ -246,6 +271,7 @@ static void dp_altmode_work(struct work_struct *work)
 				"unable to send Configure command (%d)\n", ret);
 		break;
 	case DP_STATE_EXIT:
+		dp->hpd_wait = false;
 		if (typec_altmode_exit(dp->alt))
 			dev_err(&dp->alt->dev, "Exit Mode Failed!\n");
 		break;
@@ -258,6 +284,32 @@ static void dp_altmode_work(struct work_struct *work)
 	mutex_unlock(&dp->lock);
 }
 
+/*
+ * Over a restart of a port whose VBUS does not go away, a DisplayPort cable
+ * keeps its old state: it says that the sink is connected and enabled, but
+ * never again that HPD is high. Let the DisplayPort driver look for the sink.
+ */
+static void dp_altmode_hpd_work(struct work_struct *work)
+{
+	struct dp_altmode *dp = container_of(to_delayed_work(work),
+					     struct dp_altmode, hpd_work);
+
+	mutex_lock(&dp->lock);
+
+	if (dp->hpd_wait && !dp->hpd && DP_CONF_CURRENTLY(dp->data.conf) &&
+	    dp->data.status & DP_STATUS_ENABLED) {
+		dev_info(&dp->alt->dev, "no HPD, looking for the sink\n");
+		dp->hpd_wait = false;
+		dp->hpd_assumed = true;
+		dp->data.status |= DP_STATUS_HPD_STATE;
+		if (dp_altmode_notify(dp))
+			dev_err(&dp->alt->dev, "%s: notification failed\n", __func__);
+		drm_connector_oob_hotplug_event(dp->connector_fwnode);
+	}
+
+	mutex_unlock(&dp->lock);
+}
+
 static void dp_altmode_attention(struct typec_altmode *alt, const u32 vdo)
 {
 	struct dp_altmode *dp = typec_altmode_get_drvdata(alt);
@@ -266,6 +318,17 @@ static void dp_altmode_attention(struct typec_altmode *alt, const u32 vdo)
 	mutex_lock(&dp->lock);
 
 	old_state = dp->state;
+
+	if (vdo & DP_STATUS_HPD_STATE)
+		dp->hpd_wait = false;
+
+	/* The first real HPD has to be an edge for the DisplayPort driver */
+	if (dp->hpd_assumed) {
+		dp->hpd_assumed = false;
+		dp->data.status &= ~DP_STATUS_HPD_STATE;
+		dp_altmode_notify(dp);
+	}
+
 	dp->data.status = vdo;
 
 	if (old_state != DP_STATE_IDLE)
@@ -308,7 +371,9 @@ static int dp_altmode_vdm(struct typec_altmode *alt,
 		case CMD_EXIT_MODE:
 			dp->data.status = 0;
 			dp->data.conf = 0;
-			if (dp->hpd) {
+			dp->hpd_wait = false;
+			if (dp->hpd || dp->hpd_assumed) {
+				dp->hpd_assumed = false;
 				drm_connector_oob_hotplug_event(dp->connector_fwnode);
 				dp->hpd = false;
 				sysfs_notify(&dp->alt->dev.kobj, "displayport", "hpd");
@@ -352,8 +417,16 @@ err_unlock:
 
 static int dp_altmode_activate(struct typec_altmode *alt, int activate)
 {
-	return activate ? typec_altmode_enter(alt, NULL) :
-			  typec_altmode_exit(alt);
+	struct dp_altmode *dp = typec_altmode_get_drvdata(alt);
+
+	if (activate)
+		return typec_altmode_enter(alt, NULL);
+
+	mutex_lock(&dp->lock);
+	dp->hpd_wait = false;
+	mutex_unlock(&dp->lock);
+
+	return typec_altmode_exit(alt);
 }
 
 static const struct typec_altmode_ops dp_altmode_ops = {
@@ -589,6 +662,7 @@ int dp_altmode_probe(struct typec_altmode *alt)
 		return -ENOMEM;
 
 	INIT_WORK(&dp->work, dp_altmode_work);
+	INIT_DELAYED_WORK(&dp->hpd_work, dp_altmode_hpd_work);
 	mutex_init(&dp->lock);
 	dp->port = port;
 	dp->alt = alt;
@@ -597,6 +671,7 @@ int dp_altmode_probe(struct typec_altmode *alt)
 	alt->ops = &dp_altmode_ops;
 
 	fwnode = dev_fwnode(alt->dev.parent->parent); /* typec_port fwnode */
+	dp->hpd_lost = fwnode_property_read_bool(fwnode, "vbus-floating");
 	dp->connector_fwnode = fwnode_find_reference(fwnode, "displayport", 0);
 	if (IS_ERR(dp->connector_fwnode))
 		dp->connector_fwnode = NULL;
@@ -614,6 +689,11 @@ void dp_altmode_remove(struct typec_altmode *alt)
 {
 	struct dp_altmode *dp = typec_altmode_get_drvdata(alt);
 
+	/* A late Configure ACK must not start it again */
+	mutex_lock(&dp->lock);
+	dp->hpd_lost = false;
+	mutex_unlock(&dp->lock);
+	cancel_delayed_work_sync(&dp->hpd_work);
 	cancel_work_sync(&dp->work);
 
 	if (dp->connector_fwnode) {
