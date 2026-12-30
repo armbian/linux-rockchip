@@ -616,6 +616,13 @@ static int es8328_set_dai_fmt(struct snd_soc_dai *codec_dai,
 		/* Slave serial port mode */
 		snd_soc_component_update_bits(component, ES8328_MASTERMODE,
 				    ES8328_MASTERMODE_MSC, 0);
+		/* The ES8388 has one LRCK pin for the ADC and the DAC. */
+		if (of_device_is_compatible(component->dev->of_node,
+					    "everest,es8388"))
+			snd_soc_component_update_bits(component,
+						      ES8328_DACCONTROL21,
+						      ES8388_DACCONTROL21_SLRCK,
+						      ES8388_DACCONTROL21_SLRCK);
 		es8328->provider = false;
 		break;
 	default:
