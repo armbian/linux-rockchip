@@ -187,7 +187,8 @@ int mcu_joypad_leds_register(struct mcu_joypad *mjp)
 
 void mcu_joypad_leds_unregister(struct mcu_joypad *mjp)
 {
-	/* Nothing to do. */
+	/* The MCU keeps the last state. */
+	mcu_joypad_leds_suspend(mjp);
 }
 
 void mcu_joypad_leds_suspend(struct mcu_joypad *mjp)
@@ -197,11 +198,14 @@ void mcu_joypad_leds_suspend(struct mcu_joypad *mjp)
 		.rx_buf = mjp->rx_buf,
 		.len    = MCU_BUF_LEN,
 	};
+	u8 led_switch;
 
+	/* Turn the rings off, but keep the setting of the user. */
 	mutex_lock(&mjp->tx_lock);
+	led_switch = mjp->led_switch;
 	mjp->led_switch = 0;
-	mjp->led_dirty = true;
 	mcu_joypad_encode_leds(mjp);
+	mjp->led_switch = led_switch;
 	mutex_unlock(&mjp->tx_lock);
 
 	spi_sync_transfer(mjp->spi, &xfer, 1);

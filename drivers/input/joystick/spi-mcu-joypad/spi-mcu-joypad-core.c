@@ -283,7 +283,6 @@ static int mcu_joypad_resume(struct device *dev)
 
 	mutex_lock(&mjp->tx_lock);
 	mcu_init_tx(mjp);
-	mjp->led_switch = 1;
 	mjp->led_dirty = true;
 	mutex_unlock(&mjp->tx_lock);
 
