@@ -1118,8 +1118,12 @@ static void dw_hdmi_i2c_init(struct dw_hdmi_qp *hdmi)
 
 	val = (scl_high_cnt & 0xffff) << 16 | (scl_low_cnt & 0xffff);
 
-	/* Software reset */
-	hdmi_writel(hdmi, 0x01, I2CM_CONTROL0);
+	/*
+	 * A reset directly after power-on can hang the I2C block of RK3576.
+	 * The register is 0 after power-on, and is not 0 after a transfer.
+	 */
+	if (hdmi_readl(hdmi, I2CM_INTERFACE_CONTROL0))
+		hdmi_writel(hdmi, 0x01, I2CM_CONTROL0);
 
 	/* Configure I2CM hold time and rxfilter */
 	if (device_property_read_u32(hdmi->dev, "ddc-i2c-rxfilter", &ddc_i2c_rxfilter) == 0)
