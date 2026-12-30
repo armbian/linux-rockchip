@@ -787,6 +787,7 @@
 
 	hym8563: hym8563@51 {
 		compatible = "haoyu,hym8563";
+		reg = <0x51>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&hym8563_irq>;
 		// irq_gpio = <&gpio4 RK_PB2 0x02>;
