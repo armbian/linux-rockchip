@@ -1609,7 +1609,8 @@ static int rk_pcie_host_config(struct rk_pcie *rk_pcie)
 	}
 
 	/* Enable L0s capability */
-	if (rk_pcie->linkcap_off) {
+	if (rk_pcie->linkcap_off &&
+	    !device_property_read_bool(rk_pcie->pci->dev, "aspm-no-l0s")) {
 		pci->n_fts[0] = 255; /* Gen1 */
 		pci->n_fts[1] = 255; /* Gen2+ */
 		val = dw_pcie_readl_dbi(rk_pcie->pci, rk_pcie->linkcap_off);
