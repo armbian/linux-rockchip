@@ -1136,6 +1136,17 @@ static void rk806_regulator_dt_parse_pdata(struct rk806 *rk806,
 	}
 }
 
+static void rk806_pinctrl_dev_release(struct device *dev)
+{
+	of_node_put(dev->of_node);
+	kfree(dev);
+}
+
+static void rk806_pinctrl_dev_unregister(void *data)
+{
+	device_unregister(data);
+}
+
 static int rk806_regulator_probe(struct platform_device *pdev)
 {
 	struct rk806 *rk806 = dev_get_drvdata(pdev->dev.parent);
@@ -1170,7 +1181,49 @@ static int rk806_regulator_probe(struct platform_device *pdev)
 
 		rk806_regulator_sync_voltage(rdev);
 	}
+	if (!rk806->pins) {
+		struct device *pctl_dev = NULL;
+		struct device_node *reg_node = of_get_child_by_name(rk806->dev->of_node, "regulators");
+		int ret;
 
+		if (reg_node && !of_property_read_bool(reg_node, "pinctrl-names")) {
+			of_node_put(reg_node);
+			reg_node = NULL;
+		}
+
+		if (reg_node) {
+			pctl_dev = kzalloc(sizeof(*pctl_dev), GFP_KERNEL);
+			if (!pctl_dev) {
+				of_node_put(reg_node);
+				return -ENOMEM;
+			}
+			device_initialize(pctl_dev);
+			pctl_dev->parent = &pdev->dev;
+			pctl_dev->of_node = reg_node;
+			pctl_dev->release = rk806_pinctrl_dev_release;
+			dev_set_name(pctl_dev, "%s-pinctrl-consumer", dev_name(&pdev->dev));
+			ret = device_add(pctl_dev);
+			if (ret) {
+				put_device(pctl_dev);
+				return ret;
+			}
+			ret = devm_add_action_or_reset(&pdev->dev,
+						       rk806_pinctrl_dev_unregister,
+						       pctl_dev);
+			if (ret)
+				return ret;
+		}
+
+		ret = rk806_pinctrl_init(rk806, pctl_dev ? pctl_dev : rk806->dev);
+
+		if (ret) {
+			if (pctl_dev)
+				devm_release_action(&pdev->dev,
+						    rk806_pinctrl_dev_unregister,
+						    pctl_dev);
+			return ret;
+		}
+	}
 	pdata->regulator_init = 1;
 
 	return 0;
@@ -1252,6 +1305,15 @@ static void rk806_regulator_shutdown(struct platform_device *pdev)
 
 	if (system_state == SYSTEM_POWER_OFF) {
 		rk806_shutdown_requence_config(rk806);
+		if (rk806->pins && rk806->pins->power_off) {
+			int ret = pinctrl_select_state(rk806->pins->p,
+						       rk806->pins->power_off);
+			if (!ret)
+				return;
+
+			dev_err(&pdev->dev,
+				"failed to select power-off pinctrl state: %d\n", ret);
+		}
 		if (rk806->pdata->shutown_by_pwrctrln == 2) {
 			rk806_field_write(rk806, PWRCTRL2_FUN, PWRCTRL_NULL_FUN);
 			rk806_field_write(rk806, PWRCTRL2_POL, POL_HIGH);

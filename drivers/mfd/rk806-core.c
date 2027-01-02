@@ -605,18 +605,33 @@ static void rk806_irq_init(struct rk806 *rk806)
 	rk806_field_write(rk806, INT_POL, RK806_INT_POL_LOW);
 }
 
-static int rk806_pinctrl_init(struct rk806 *rk806)
+static void rk806_pinctrl_cleanup(void *data)
 {
-	struct device *dev = rk806->dev;
+	struct rk806 *rk806 = data;
 
+	rk806->pins = NULL;
+}
+
+int rk806_pinctrl_init(struct rk806 *rk806, struct device *dev)
+{
 	rk806->pins = devm_kzalloc(dev,
 				   sizeof(struct rk806_pin_info),
 				   GFP_KERNEL);
 	if (!rk806->pins)
 		return -ENOMEM;
 
+	if (devm_add_action_or_reset(dev, rk806_pinctrl_cleanup, rk806))
+		return -ENOMEM;
+
 	rk806->pins->p = devm_pinctrl_get(dev);
 	if (IS_ERR(rk806->pins->p)) {
+		int ret = PTR_ERR(rk806->pins->p);
+		/* The first call may be too early */
+		if (ret == -EPROBE_DEFER) {
+			devm_kfree(dev, rk806->pins);
+			rk806->pins = NULL;
+			return ret;
+		}
 		rk806->pins->p = NULL;
 		dev_err(dev, "no pinctrl handle\n");
 		return 0;
@@ -625,12 +640,24 @@ static int rk806_pinctrl_init(struct rk806 *rk806)
 	rk806->pins->default_st = pinctrl_lookup_state(rk806->pins->p,
 						       PINCTRL_STATE_DEFAULT);
 
-	if (IS_ERR(rk806->pins->default_st))
+	if (IS_ERR(rk806->pins->default_st)) {
+		rk806->pins->default_st = NULL;
 		dev_err(dev, "no default pinctrl state\n");
+	} else if (pinctrl_select_state(rk806->pins->p, rk806->pins->default_st)) {
+		dev_err(dev, "failed to select default pinctrl state\n");
+	}
 
 	rk806->pins->power_off = pinctrl_lookup_state(rk806->pins->p,
 						      "pmic-power-off");
 	if (IS_ERR(rk806->pins->power_off)) {
+		int ret = PTR_ERR(rk806->pins->power_off);
+		/* The first call may be too early */
+		if (ret == -EPROBE_DEFER) {
+			devm_pinctrl_put(rk806->pins->p);
+			devm_kfree(dev, rk806->pins);
+			rk806->pins = NULL;
+			return ret;
+		}
 		rk806->pins->power_off = NULL;
 		dev_err(dev, "no power-off pinctrl state\n");
 	}
@@ -658,6 +685,7 @@ static int rk806_pinctrl_init(struct rk806 *rk806)
 
 	return 0;
 }
+EXPORT_SYMBOL_GPL(rk806_pinctrl_init);
 
 static void rk806_vb_force_shutdown_init(struct rk806 *rk806)
 {
@@ -951,7 +979,6 @@ int rk806_device_init(struct rk806 *rk806)
 		return ret;
 	}
 
-	rk806_pinctrl_init(rk806);
 	rk806_init(rk806);
 
 	if (strcmp(np->name, "rk806slave")) {
