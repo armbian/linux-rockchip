@@ -128,6 +128,7 @@ struct cw_battery {
 	int cycle;
 	int soh;
 	int fw_version;
+	int charge_full_design_uah;
 };
 
 /* CW221X iic read function */
@@ -425,7 +426,7 @@ static int cw_get_current(struct cw_battery *cw_bat)
 	else if ((cw_bat->fw_version != 0) && ((cw_bat->fw_version & 0xC0) == CW2218_MARK))
 		cw_current = cw_current * 3815 / cw_bat->user_rsense;
 	else {
-		cw_bat->cw_current = 0;
+		cw_current = 0;
 		dev_err(cw_bat->dev, "error! cw221x firmware read error!\n");
 	}
 
@@ -761,6 +762,7 @@ static int cw_battery_get_property(struct power_supply *psy,
 {
 	struct cw_battery *cw_bat = power_supply_get_drvdata(psy);
 	int ret = 0;
+	int soh;
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_CYCLE_COUNT:
@@ -782,18 +784,23 @@ static int cw_battery_get_property(struct power_supply *psy,
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_FULL;
 		break;
 	case POWER_SUPPLY_PROP_STATUS:
-		if (cw_bat->ui_soc == 100 * 1000)
+		if (!power_supply_is_system_supplied())
+			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+		else if (cw_bat->ui_soc == 100)
 			val->intval = POWER_SUPPLY_STATUS_FULL;
-		else {
-			if (power_supply_is_system_supplied())
-				val->intval = POWER_SUPPLY_STATUS_CHARGING;
-			else
-				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
-		}
+		else
+			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL:
+		/* The worker also writes cw_bat->soh. */
+		soh = cw_get_soh(cw_bat) ? 0 : READ_ONCE(cw_bat->soh);
+		if (soh > 0 && soh <= 100)
+			val->intval = cw_bat->charge_full_design_uah / 100 * soh;
+		else
+			val->intval = cw_bat->charge_full_design_uah;
+		break;
 	case POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN:
-		val->intval = 10 * 1000 * 1000;/* uAh */
+		val->intval = cw_bat->charge_full_design_uah;
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
 		val->intval = POWER_SUPPLY_HEALTH_GOOD;
@@ -830,6 +837,7 @@ static enum power_supply_property cw_battery_properties[] = {
 	POWER_SUPPLY_PROP_HEALTH,
 	POWER_SUPPLY_PROP_PRESENT,
 	POWER_SUPPLY_PROP_CHARGE_FULL,
+	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_TECHNOLOGY,
@@ -840,6 +848,7 @@ static enum power_supply_property cw_battery_properties[] = {
 static int cw221X_probe(struct i2c_client *client, const struct i2c_device_id *id)
 {
 	struct power_supply_config psy_cfg = {0};
+	struct power_supply_battery_info *info;
 	struct power_supply_desc *psy_desc;
 	struct cw_battery *cw_bat;
 	int loop = 0;
@@ -874,22 +883,36 @@ static int cw221X_probe(struct i2c_client *client, const struct i2c_device_id *i
 	psy_desc = devm_kzalloc(&client->dev, sizeof(*psy_desc), GFP_KERNEL);
 	if (!psy_desc)
 		return -ENOMEM;
+	cw_bat->charge_full_design_uah = 10 * 1000 * 1000;
 	psy_cfg.drv_data = cw_bat;
+	psy_cfg.of_node = client->dev.of_node;
 	psy_desc->name = CW_PROPERTIES;
 	psy_desc->type = POWER_SUPPLY_TYPE_BATTERY;
 	psy_desc->properties = cw_battery_properties;
 	psy_desc->num_properties = ARRAY_SIZE(cw_battery_properties);
 	psy_desc->get_property = cw_battery_get_property;
 	psy_desc->set_property = cw_battery_set_property;
+
+	cw_bat->cwfg_workqueue = create_singlethread_workqueue("cwfg_gauge");
+	if (!cw_bat->cwfg_workqueue)
+		return -ENOMEM;
+	INIT_DELAYED_WORK(&cw_bat->battery_delay_work, cw_bat_work);
+
 	cw_bat->cw_bat = devm_power_supply_register(&client->dev, psy_desc, &psy_cfg);
 	if (IS_ERR(cw_bat->cw_bat)) {
 		ret = PTR_ERR(cw_bat->cw_bat);
 		dev_err(cw_bat->dev, "failed to register battery: %d\n", ret);
+		destroy_workqueue(cw_bat->cwfg_workqueue);
 		return ret;
 	}
 
-	cw_bat->cwfg_workqueue = create_singlethread_workqueue("cwfg_gauge");
-	INIT_DELAYED_WORK(&cw_bat->battery_delay_work, cw_bat_work);
+	ret = power_supply_get_battery_info(cw_bat->cw_bat, &info);
+	if (!ret) {
+		if (info->charge_full_design_uah > 0)
+			cw_bat->charge_full_design_uah = info->charge_full_design_uah;
+		power_supply_put_battery_info(cw_bat->cw_bat, info);
+	}
+
 	queue_delayed_work(cw_bat->cwfg_workqueue,
 			   &cw_bat->battery_delay_work,
 			   msecs_to_jiffies(queue_start_work_time));

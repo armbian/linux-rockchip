@@ -15,6 +15,7 @@
 #include <linux/of_gpio.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/spi/spi.h>
+#include <linux/suspend.h>
 
 #define TSD_TEMP_140	0x00
 #define TSD_TEMP_160	0x01
@@ -982,7 +983,10 @@ int rk806_core_suspend(struct device *dev)
 {
 	struct rk806 *rk806 = dev_get_drvdata(dev);
 
-	disable_irq(rk806->irq);
+	/* A disabled interrupt cannot wake the system from s2idle. */
+	rk806->irq_disabled = pm_suspend_target_state != PM_SUSPEND_TO_IDLE;
+	if (rk806->irq_disabled)
+		disable_irq(rk806->irq);
 	enable_irq_wake(rk806->irq);
 
 	return 0;
@@ -993,7 +997,8 @@ int rk806_core_resume(struct device *dev)
 {
 	struct rk806 *rk806 = dev_get_drvdata(dev);
 
-	enable_irq(rk806->irq);
+	if (rk806->irq_disabled)
+		enable_irq(rk806->irq);
 	disable_irq_wake(rk806->irq);
 
 	return 0;

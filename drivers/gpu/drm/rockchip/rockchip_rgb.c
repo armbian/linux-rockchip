@@ -448,6 +448,7 @@ static int rockchip_rgb_encoder_loader_protect(struct rockchip_drm_sub_dev *sub_
 
 		mcu_panel->prepared = true;
 		mcu_panel->enabled = true;
+		rockchip_drm_panel_sync_state(rgb->panel, true);
 
 		return 0;
 	}

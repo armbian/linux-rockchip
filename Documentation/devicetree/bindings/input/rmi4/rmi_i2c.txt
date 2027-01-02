@@ -15,6 +15,8 @@ Required Properties:
 		have a size property.
 
 Optional Properties:
+- panel: Panel phandle for shared display and touch power sequencing.
+- reset-gpios: Dedicated touch reset GPIO.
 - interrupts: interrupt which the rmi device is connected to.
 See Documentation/devicetree/bindings/interrupt-controller/interrupts.txt
 

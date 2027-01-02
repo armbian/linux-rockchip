@@ -31,6 +31,7 @@
 #include <drm/drm_gem_dma_helper.h>
 #include <drm/drm_gem_framebuffer_helper.h>
 #include <drm/drm_of.h>
+#include <drm/drm_panel.h>
 #include <drm/drm_probe_helper.h>
 #include <drm/drm_vblank.h>
 
@@ -2468,18 +2469,52 @@ static void rockchip_drm_error_event_fini(struct drm_device *drm_dev)
 	device_remove_file(drm_dev->dev, &dev_attr_error_event);
 }
 
+/* The boot logo hands over a running panel without drm_panel calls. */
+void rockchip_drm_panel_sync_state(struct drm_panel *panel, bool on)
+{
+	struct drm_panel_follower *follower;
+	int ret;
+
+	mutex_lock(&panel->follower_lock);
+	if (panel->prepared != on) {
+		list_for_each_entry(follower, &panel->followers, list) {
+			if (on)
+				ret = follower->funcs->panel_prepared(follower);
+			else
+				ret = follower->funcs->panel_unpreparing(follower);
+			if (ret < 0)
+				dev_info(panel->dev, "panel follower failed: %d\n", ret);
+		}
+	}
+	panel->prepared = on;
+	panel->enabled = on;
+	mutex_unlock(&panel->follower_lock);
+}
+
 int rockchip_drm_panel_loader_protect(struct drm_panel *panel, bool on)
 {
 	struct rockchip_drm_sub_dev *sub_dev;
+	int ret;
 
 	if (!panel)
 		return -EINVAL;
 
 	sub_dev = rockchip_drm_get_sub_dev(panel->dev->of_node);
-	if (sub_dev && sub_dev->loader_protect)
-		return sub_dev->loader_protect(sub_dev, on);
+	if (!sub_dev || !sub_dev->loader_protect) {
+		/* The panel driver holds no supplies yet. Let it prepare. */
+		panel->enabled = on;
+		return 0;
+	}
 
-	return 0;
+	if (!on)
+		rockchip_drm_panel_sync_state(panel, false);
+
+	ret = sub_dev->loader_protect(sub_dev, on);
+
+	if (on && !ret)
+		rockchip_drm_panel_sync_state(panel, true);
+
+	return ret;
 }
 EXPORT_SYMBOL(rockchip_drm_panel_loader_protect);
 
